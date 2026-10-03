@@ -67,3 +67,10 @@
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.95); } to { opacity: 1; transform: none; } }
 @keyframes ring { from { transform: scale(1); opacity: .8; } to { transform: scale(3.2); opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .kenburns { animation: kb 28s ease-in-out infinite alternate; transform-origin: 30% 60%; }
+  .rise { animation: rise 1s var(--d, 0s) cubic-bezier(.2,.7,.2,1) both; }
+}
+@keyframes kb { to { transform: scale(1.07); } }
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
