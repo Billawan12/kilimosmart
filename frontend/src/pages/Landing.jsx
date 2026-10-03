@@ -180,6 +180,12 @@ const PLACES = [
   { n: 'Bor', s: 'Jonglei', scene: <BorScene />, photo: '/images/bor.jpg', lang: 'Dinka, Juba Arabic, English', crops: 'Sorghum and groundnut' },
 ]
 const STEPS = [['A simulator sends readings', 'Soil moisture, temperature and an agronomic index arrive through one validated API.'], ['Rules check each reading', 'Crop limits decide. The same reading always gives the same result.'], ['The farmer gets a short text', 'It goes to a basic phone, and every message is logged.'], ['The cooperative shows buyers', 'Operators post listings. Buyers filter by county and crop.']]
+const PHOTOS = [
+  { src: '/images/field-oxen.jpg', alt: 'A farmer standing in front of two oxen on ploughed land, with thatched huts and a palm tree behind', cap: 'Ploughing with oxen', credit: 'Paul Sherar / Samaritan’s Purse, 2016' },
+  { src: '/images/field-sorghum.jpg', alt: 'A woman holding cut sorghum heads in a field of flowering sorghum', cap: 'Sorghum, the national staple' },
+  { src: '/images/field-crops.jpg', alt: 'A farmer in a wide straw hat holding a hoe in a green crop field', cap: 'Tending the crop by hand' },
+  { src: '/images/field-trial.jpg', alt: 'A woman emptying a sack of fertiliser between rows of young crops in a field trial', cap: 'Applying fertiliser in a field trial' },
+]
 const ALERTS = [['Soil moisture low (18.5%). Irrigate or mulch if water is available.', 'Sorghum below 20% · Groundnut below 25%'], ['High temperature (38.4C). Water early or late in the day and shade seedlings if you can.', 'Sorghum above 38 °C · Groundnut above 36 °C'], ['Nutrient index low (33.0). Ask your cooperative about compost or manure.', 'Sorghum index below 30 · Groundnut below 35']]
 
 export default function Landing() {
@@ -207,7 +213,7 @@ export default function Landing() {
         <div className={`hdr mx-auto flex max-w-6xl items-center justify-between px-6 ${scrolled ? 'h-14' : 'h-20'}`}>
           <a href="#top" className="flex items-center gap-2 font-display text-xl font-semibold" aria-label="KilimoSmart home"><BrandMark />KilimoSmart</a>
           <nav aria-label="Page" className="flex items-center gap-6 text-sm font-semibold">
-            {[['#places', 'Juba and Bor'], ['#why', 'Why SMS'], ['#how', 'How it works'], ['#approach', 'Our approach']].map(([h, l]) => <a key={h} href={h} className="hidden hover:underline md:inline">{l}</a>)}
+            {[['#places', 'Juba and Bor'], ['#field', 'In the field'], ['#why', 'Why SMS'], ['#how', 'How it works'], ['#approach', 'Our approach']].map(([h, l]) => <a key={h} href={h} className="hidden hover:underline md:inline">{l}</a>)}
             <Link to="/login" className="btn-primary">Sign in</Link>
           </nav>
         </div>
@@ -254,6 +260,24 @@ export default function Landing() {
             ))}
           </div>
           <p className="mt-6 max-w-2xl text-base text-muted">Alerts are in English today. A Juba Arabic version comes first, written and checked by a fluent speaker, then local languages such as Bari and Dinka.</p>
+        </Section>
+
+        <Section id="field">
+          <Reveal><Kicker>In the field</Kicker><H2>The people this is built for</H2>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">Smallholders who farm by hand and with oxen, on small plots, far from advice and buyers.</p></Reveal>
+          <div className="mt-12 grid gap-6 sm:grid-cols-2">
+            {PHOTOS.map((p, i) => (
+              <Reveal key={p.src} delay={i * 120}>
+                <figure className="group relative overflow-hidden rounded-2xl border border-line bg-line">
+                  <img src={p.src} alt={p.alt} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                  <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-5 text-base font-semibold text-white">
+                    {p.cap}{p.credit && <span className="mt-1 block text-sm font-normal text-white/85">Photo: {p.credit}</span>}
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+          <p className="mt-6 text-sm text-muted">Photographs are credited where the source is known. Full credits are in docs/photo-credits.md in the project repository.</p>
         </Section>
 
         <Section id="why" className="bg-surface">
