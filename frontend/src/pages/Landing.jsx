@@ -49,7 +49,7 @@ function Typed({ text, start }) {
 
 function Photo({ src, alt, className = '', children }) {
   const [ok, setOk] = useState(true)
-  return <div className={`overflow-hidden ${className}`}>{ok ? <img src={src} alt={alt} loading="lazy" onError={() => setOk(false)} className="h-full w-full object-cover" /> : children}</div>
+  return <div className={`relative overflow-hidden ${className}`}>{ok ? <img src={src} alt={alt} loading="lazy" onError={() => setOk(false)} className="h-full w-full object-cover" /> : children}</div>
 }
 
 function BrandMark() {
@@ -170,9 +170,9 @@ function Bar({ label, value, color }) {
   )
 }
 
-const Section = ({ id, className = '', children }) => <section id={id} className={className}><div className="mx-auto max-w-6xl px-6 py-24">{children}</div></section>
-const H2 = ({ children, light }) => <h2 className={`max-w-3xl font-display text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl ${light ? 'text-white' : ''}`}>{children}</h2>
-const Kicker = ({ children, light }) => <p className={`mb-3 text-sm font-semibold ${light ? 'text-[#E6B94A]' : 'text-terracotta'}`}>{children}</p>
+const Section = ({ id, className = '', children }) => <section id={id} className={className}><div className="mx-auto max-w-7xl px-6 py-20 lg:px-10 lg:py-28">{children}</div></section>
+const H2 = ({ children, light }) => <h2 className={`max-w-3xl font-display text-[clamp(2.1rem,4.2vw,3.75rem)] font-bold leading-[1.08] tracking-tight ${light ? 'text-white' : ''}`}>{children}</h2>
+const Kicker = ({ children, light }) => <p className={`mb-3 text-base font-semibold ${light ? 'text-[#E6B94A]' : 'text-terracotta'}`}>{children}</p>
 
 const FACTS = [[76, '%', 0, 'of the national staple food supply is sorghum'], [80, '%', 0, 'of households grow sorghum'], [0.98, ' t/ha', 2, 'national sorghum yield in 2022, mostly rain-fed'], [2, ' acres', 0, 'or less of sorghum on most households’ plots']]
 const PLACES = [
@@ -195,6 +195,12 @@ export default function Landing() {
   const [poolRef, poolShown] = useReveal(0.4)
 
   useEffect(() => {
+    const root = document.documentElement, old = root.style.fontSize
+    root.style.fontSize = 'clamp(16px, 0.5vw + 10.5px, 21px)'
+    return () => { root.style.fontSize = old }
+  }, [])
+
+  useEffect(() => {
     let raf = 0
     const onScroll = () => {
       cancelAnimationFrame(raf)
@@ -210,9 +216,9 @@ export default function Landing() {
   return (
     <div className="scroll-smooth bg-ground text-ink">
       <header className={`sticky top-0 z-40 border-b border-line bg-ground/90 backdrop-blur ${scrolled ? 'shadow-md' : ''}`}>
-        <div className={`hdr mx-auto flex max-w-6xl items-center justify-between px-6 ${scrolled ? 'h-14' : 'h-20'}`}>
+        <div className={`hdr mx-auto flex max-w-7xl items-center justify-between px-6 ${scrolled ? 'h-14' : 'h-20'}`}>
           <a href="#top" className="flex items-center gap-2 font-display text-xl font-semibold" aria-label="KilimoSmart home"><BrandMark />KilimoSmart</a>
-          <nav aria-label="Page" className="flex items-center gap-6 text-sm font-semibold">
+          <nav aria-label="Page" className="flex items-center gap-7 text-base font-semibold">
             {[['#places', 'Juba and Bor'], ['#field', 'In the field'], ['#why', 'Why SMS'], ['#how', 'How it works'], ['#approach', 'Our approach']].map(([h, l]) => <a key={h} href={h} className="hidden hover:underline md:inline">{l}</a>)}
             <Link to="/login" className="btn-primary">Sign in</Link>
           </nav>
@@ -221,33 +227,39 @@ export default function Landing() {
       </header>
 
       <main id="top">
-        <section ref={hero} className="relative min-h-[46rem] overflow-hidden lg:min-h-[52rem]" style={{ background: 'linear-gradient(#FCF3DD, #F6D8A6 70%, #E9B97B)' }}>
-          <div className="relative z-10 mx-auto max-w-6xl px-6 pt-14 lg:pt-20">
-            <p className="inline-flex items-center gap-2 rounded-full border border-ink/20 bg-white/70 px-4 py-1.5 text-sm font-semibold"><span className="h-2 w-2 rounded-full bg-[#078930]" />Juba · Bor · South Sudan</p>
-            <h1 className="mt-6 max-w-3xl font-display text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">Better farm decisions. <em className="text-terracotta">One message</em> at a time.</h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/80">Soil alerts by SMS for smallholder sorghum and groundnut farmers along the Nile, and one place for cooperatives to show buyers their combined harvest.</p>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <Link to="/login" className="btn-primary px-7 py-3 text-base">Sign in</Link>
-              <a href="#why" className="text-base font-semibold underline underline-offset-4">Why SMS, not an app</a>
+        <section ref={hero} className="relative flex min-h-[calc(100svh-5.5rem)] items-center overflow-hidden" style={{ background: 'linear-gradient(135deg, #FCF3DD, #F6D8A6 70%, #EFC48C)' }}>
+          <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-6 py-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-10">
+            <div>
+              <p className="inline-flex items-center gap-2 rounded-full border border-ink/20 bg-white/70 px-4 py-2 text-base font-semibold"><span className="h-2.5 w-2.5 rounded-full bg-[#078930]" />Juba · Bor · South Sudan</p>
+              <h1 className="mt-6 font-display text-[clamp(2.75rem,6.2vw,6rem)] font-extrabold leading-[0.98] tracking-tight">Better farm decisions. <em className="font-bold italic text-terracotta">One message</em> at a time.</h1>
+              <p className="mt-7 max-w-xl text-xl leading-relaxed text-ink/85 lg:text-2xl">Soil alerts by SMS for smallholder sorghum and groundnut farmers along the Nile, and one place for cooperatives to show buyers their combined harvest.</p>
+              <div className="mt-9 flex flex-wrap items-center gap-6">
+                <Link to="/login" className="btn-primary px-8 py-4 text-lg">Sign in</Link>
+                <a href="#why" className="text-lg font-semibold underline underline-offset-4">Why SMS, not an app</a>
+              </div>
+              <ul className="mt-9 flex flex-wrap gap-3 text-base font-semibold">{['Sorghum', 'Groundnut', 'Basic phones', 'English now, Juba Arabic next'].map((c) => <li key={c} className="rounded-full bg-white/60 px-4 py-1.5">{c}</li>)}</ul>
             </div>
-          </div>
-          <Photo src="/images/hero.jpg" alt="Farmland along the Nile in South Sudan" className="absolute inset-x-0 bottom-0 h-[62%]"><HeroScene /></Photo>
-          <div ref={phoneRef} className="float absolute bottom-10 right-4 z-20 hidden w-64 rounded-[1.7rem] border-2 border-[#0f1027] bg-[#24243c] p-3 shadow-2xl sm:block lg:right-[8%]" role="img" aria-label="A basic phone receiving a KilimoSmart soil moisture alert">
-            <div className="rounded-lg border-4 border-[#111229] bg-[#c3cfa0] p-3 font-mono text-xs leading-relaxed text-[#15221e]"><div className="mb-2 flex justify-between font-bold"><span>SMS</span><span>10:42</span></div><p className="min-h-[7.5rem]"><Typed text={SMS} start={phoneShown} /></p></div>
+            <div ref={phoneRef} className="relative">
+              <div className="absolute -right-3 -top-3 hidden h-full w-full rounded-[2rem] border-2 border-terracotta/40 lg:block" aria-hidden="true" />
+              <Photo src="/images/hero.jpg" alt="A woman standing in a field in South Sudan while others work the land behind her" className="h-[52svh] w-full rounded-[2rem] bg-[#F6D8A6] shadow-2xl sm:h-[60svh] lg:h-[min(74svh,46rem)]"><HeroScene /></Photo>
+              <div className="float absolute -bottom-6 left-3 hidden w-72 rounded-[1.8rem] border-2 border-[#0f1027] bg-[#24243c] p-3 shadow-2xl sm:block lg:-left-10" role="img" aria-label="A basic phone receiving a KilimoSmart soil moisture alert">
+                <div className="rounded-lg border-4 border-[#111229] bg-[#c3cfa0] p-3 font-mono text-sm leading-relaxed text-[#15221e]"><div className="mb-2 flex justify-between font-bold"><span>SMS</span><span>10:42</span></div><p className="min-h-[8.5rem]"><Typed text={SMS} start={phoneShown} /></p></div>
+              </div>
+            </div>
           </div>
         </section>
 
         <section aria-label="Sorghum in South Sudan" className="relative z-10 -mt-1 bg-night text-white">
-          <div className="mx-auto grid max-w-6xl gap-8 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mx-auto grid max-w-7xl gap-8 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4">
             {FACTS.map(([n, suf, d, l], i) => (
-              <Reveal key={l} delay={i * 100}><p className="font-display text-5xl font-semibold text-[#E6B94A]"><Count to={n} decimals={d} suffix={suf} /></p><p className="mt-2 text-base text-white/85">{l} <sup><a href="#sources" className="underline">[1]</a></sup></p></Reveal>
+              <Reveal key={l} delay={i * 100}><p className="font-display text-5xl font-bold text-[#E6B94A] lg:text-6xl"><Count to={n} decimals={d} suffix={suf} /></p><p className="mt-2 text-lg text-white/90">{l} <sup><a href="#sources" className="underline">[1]</a></sup></p></Reveal>
             ))}
           </div>
         </section>
 
         <Section id="places">
           <Reveal><Kicker>The pilot</Kicker><H2>Two places on one river</H2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">The prototype is built for two counties on the Nile: Juba in Central Equatoria and Bor in Jonglei. Each has its own cooperative in the demo, and each grows sorghum and groundnut.</p></Reveal>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">The prototype is built for two counties on the Nile: Juba in Central Equatoria and Bor in Jonglei. Each has its own cooperative in the demo, and each grows sorghum and groundnut.</p></Reveal>
           <div className="mt-12 grid gap-8 md:grid-cols-2">
             {PLACES.map((p, i) => (
               <Reveal key={p.n} delay={i * 150}>
@@ -264,26 +276,29 @@ export default function Landing() {
 
         <Section id="field">
           <Reveal><Kicker>In the field</Kicker><H2>The people this is built for</H2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">Smallholders who farm by hand and with oxen, on small plots, far from advice and buyers.</p></Reveal>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2">
-            {PHOTOS.map((p, i) => (
-              <Reveal key={p.src} delay={i * 120}>
-                <figure className="group relative overflow-hidden rounded-2xl border border-line bg-line">
-                  <img src={p.src} alt={p.alt} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                  <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-5 text-base font-semibold text-white">
-                    {p.cap}{p.credit && <span className="mt-1 block text-sm font-normal text-white/85">Photo: {p.credit}</span>}
-                  </figcaption>
-                </figure>
-              </Reveal>
-            ))}
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">Smallholders who farm by hand and with oxen, on small plots, far from advice and buyers.</p></Reveal>
+          <div className="mt-14 grid gap-5 lg:grid-cols-12">
+            {[[2, 'lg:col-span-7 lg:h-[27rem]', '50% 28%'], [0, 'lg:col-span-5 lg:h-[27rem]', '30% 50%'], [3, 'lg:col-span-8 lg:h-[24rem]', '50% 55%'], [1, 'lg:col-span-4 lg:h-[24rem]', '50% 40%']].map(([idx, cls, pos], i) => {
+              const p = PHOTOS[idx]
+              return (
+                <Reveal key={p.src} delay={i * 120} className={cls}>
+                  <figure className="group relative h-72 overflow-hidden rounded-2xl border border-line bg-line sm:h-96 lg:h-full">
+                    <img src={p.src} alt={p.alt} loading="lazy" style={{ objectPosition: pos }} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-6 pt-16 text-lg font-semibold text-white">
+                      {p.cap}{p.credit && <span className="mt-1 block text-base font-normal text-white/90">Photo: {p.credit}</span>}
+                    </figcaption>
+                  </figure>
+                </Reveal>
+              )
+            })}
           </div>
-          <p className="mt-6 text-sm text-muted">Photographs are credited where the source is known. Full credits are in docs/photo-credits.md in the project repository.</p>
+          <p className="mt-6 text-base text-muted">Photographs are credited where the source is known. Full credits are in docs/photo-credits.md in the project repository.</p>
         </Section>
 
         <Section id="why" className="bg-surface">
           <div className="grid items-center gap-14 lg:grid-cols-2">
             <Reveal><Kicker>Why SMS</Kicker><H2>Most people can receive a text. Few can use an app.</H2>
-              <p className="mt-5 text-lg leading-relaxed text-muted">At the end of 2025 South Sudan had about 5.89 million mobile connections but only 1.61 million internet users <sup><a href="#sources" className="underline">[2]</a></sup>. An app that needs a smartphone and mobile data leaves most farmers out. A short SMS reaches a basic phone with no data at all.</p>
+              <p className="mt-5 text-lg leading-relaxed text-muted lg:text-xl">At the end of 2025 South Sudan had about 5.89 million mobile connections but only 1.61 million internet users <sup><a href="#sources" className="underline">[2]</a></sup>. An app that needs a smartphone and mobile data leaves most farmers out. A short SMS reaches a basic phone with no data at all.</p>
               <div className="mt-8 space-y-6" role="img" aria-label="Bars: 48.1 percent of the population has a mobile connection, 13.2 percent use the internet"><Bar label="Mobile connections" value={48.1} color="bg-river" /><Bar label="Internet users" value={13.2} color="bg-terracotta" /></div></Reveal>
             <Reveal delay={150}>
               <Photo src="/images/market.jpg" alt="Farmers and a cooperative in South Sudan" className="rounded-2xl border border-line bg-[#F6E9CF] p-6"><div ref={poolRef}><PoolScene shown={poolShown} /></div></Photo>
@@ -295,7 +310,7 @@ export default function Landing() {
         <Section id="how" className="bg-night text-white">
           <div className="grid items-center gap-14 lg:grid-cols-2">
             <Reveal><Kicker light>How it works</Kicker><H2 light>From a field reading to a farmer’s phone</H2>
-              <ol className="mt-8 space-y-5">{STEPS.map(([t, b], i) => <li key={t} className="flex gap-4"><span className="font-display text-3xl font-semibold text-[#E6B94A]">{i + 1}</span><div><h3 className="text-lg font-semibold text-white">{t}</h3><p className="text-base text-white/85">{b}</p></div></li>)}</ol></Reveal>
+              <ol className="mt-8 space-y-5">{STEPS.map(([t, b], i) => <li key={t} className="flex gap-4"><span className="font-display text-3xl font-semibold text-[#E6B94A]">{i + 1}</span><div><h3 className="text-xl font-semibold text-white">{t}</h3><p className="text-lg text-white/90">{b}</p></div></li>)}</ol></Reveal>
             <Reveal delay={150}><div className="rounded-2xl border border-white/20 bg-white/5 p-5"><MoistureChart /></div></Reveal>
           </div>
         </Section>
@@ -304,7 +319,7 @@ export default function Landing() {
           <Reveal><Kicker>What a farmer receives</Kicker><H2>Plain words, under 160 characters, no reply needed</H2></Reveal>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {ALERTS.map(([m, r], i) => (
-              <Reveal key={m} delay={i * 120}><figure className="h-full rounded-2xl border-2 border-[#111229] bg-[#c3cfa0] p-5 font-mono text-sm leading-relaxed text-[#15221e] transition-transform duration-300 hover:-translate-y-1"><blockquote>KILIMOSMART: {m} Reply not required.</blockquote><figcaption className="mt-4 border-t border-[#15221e]/30 pt-3 font-sans text-sm font-semibold">Sent when: {r}</figcaption></figure></Reveal>
+              <Reveal key={m} delay={i * 120}><figure className="h-full rounded-2xl border-2 border-[#111229] bg-[#c3cfa0] p-5 font-mono text-base leading-relaxed text-[#15221e] transition-transform duration-300 hover:-translate-y-1"><blockquote>KILIMOSMART: {m} Reply not required.</blockquote><figcaption className="mt-4 border-t border-[#15221e]/30 pt-3 font-sans text-sm font-semibold">Sent when: {r}</figcaption></figure></Reveal>
             ))}
           </div>
           <p className="mt-6 max-w-2xl text-base text-muted">Limits are starting values from extension guidance. Operators can change them, and they are not certified.</p>
@@ -312,7 +327,7 @@ export default function Landing() {
 
         <Section id="approach" className="bg-surface">
           <Reveal><Kicker>Our approach</Kicker><H2>Simulated data. <em className="text-terracotta">Real constraints.</em></H2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">This prototype is not a deployed sensor network. It proves the logic, the workflow and the data design first, and says so plainly. Results are software verification, not a field trial.</p></Reveal>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">This prototype is not a deployed sensor network. It proves the logic, the workflow and the data design first, and says so plainly. Results are software verification, not a field trial.</p></Reveal>
           <div className="mt-10 grid gap-6 md:grid-cols-2">
             {[['Simulated', ['Sensor readings', 'Farmer records', 'SMS delivery (sandbox or log file)']], ['Real', ['A design for basic phones and weak connectivity', 'Rule logic with starting thresholds from extension guidance', 'Operator workflows and cooperative marketing']]].map(([t, l], i) => (
               <Reveal key={t} delay={i * 120}><div className="h-full rounded-2xl border border-line bg-ground p-6"><h3 className="text-xl font-semibold">{t}</h3><ul className="mt-3 list-disc space-y-1 pl-5 text-base text-muted">{l.map((x) => <li key={x}>{x}</li>)}</ul></div></Reveal>
@@ -322,16 +337,16 @@ export default function Landing() {
             <ul className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">{['SDG 2 Zero Hunger', 'SDG 8 Decent Work and Economic Growth', 'SDG 9 Industry, Innovation and Infrastructure', 'African Union Agenda 2063, Aspiration 1', 'South Sudan CAMP and National Development Strategy'].map((c) => <li key={c} className="rounded-full border border-line bg-ground px-4 py-2">{c}</li>)}</ul></Reveal>
         </Section>
 
-        <section id="sources" className="mx-auto max-w-6xl px-6 py-14">
+        <section id="sources" className="mx-auto max-w-7xl px-6 py-14">
           <h2 className="font-display text-2xl font-semibold">Sources</h2>
-          <ol className="mt-4 space-y-2 text-sm text-muted"><li>[1] Food and Agriculture Organization of the United Nations. (2023). <i>South Sudan: Hand-in-Hand Investment Forum 2023.</i> fao.org/hand-in-hand</li><li>[2] DataReportal. (2026). <i>Digital 2026: South Sudan.</i> datareportal.com/reports/digital-2026-south-sudan</li></ol>
-          <p className="mt-4 text-sm text-muted">Scenes on this page are illustrations, not photographs. Place names are shown only to place the pilot.</p>
+          <ol className="mt-4 space-y-2 text-base text-muted"><li>[1] Food and Agriculture Organization of the United Nations. (2023). <i>South Sudan: Hand-in-Hand Investment Forum 2023.</i> fao.org/hand-in-hand</li><li>[2] DataReportal. (2026). <i>Digital 2026: South Sudan.</i> datareportal.com/reports/digital-2026-south-sudan</li></ol>
+          <p className="mt-4 text-base text-muted">Scenes on this page are illustrations, not photographs. Place names are shown only to place the pilot.</p>
         </section>
       </main>
 
       <footer className="bg-night text-white">
         <div className="flex h-1.5" aria-hidden="true">{FLAG.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</div>
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm text-white/85">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm text-white/85">
           <p>KilimoSmart · SWE 4900A capstone · USIU-Africa · Fall 2026 · Madut Chan · “Kilimo” means farming in Swahili</p>
           <Link to="/login" className="font-semibold text-white underline">Sign in</Link>
         </div>
