@@ -1,0 +1,37 @@
+/**
+ * columns: [{ key, label, align?: 'right', render?: (row) => node }]
+ * The caption is read by screen readers and hidden on screen (the page heading already says it).
+ */
+export default function DataTable({ caption, columns, rows, empty = 'Nothing here yet.', footer }) {
+  return (
+    <div className="panel overflow-x-auto">
+      <table className="w-full min-w-[34rem] text-left text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="border-b border-line bg-ground">
+          <tr>
+            {columns.map((c) => (
+              <th key={c.key} scope="col" className={`px-4 py-3 font-semibold ${c.align === 'right' ? 'text-right' : ''}`}>
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {rows.length === 0 && (
+            <tr><td colSpan={columns.length} className="px-4 py-8 text-center text-muted">{empty}</td></tr>
+          )}
+          {rows.map((row, i) => (
+            <tr key={row.id ?? row.uid ?? i} className="align-top">
+              {columns.map((c) => (
+                <td key={c.key} className={`px-4 py-3 ${c.align === 'right' ? 'text-right' : ''}`}>
+                  {c.render ? c.render(row) : row[c.key]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        {footer && <tfoot className="border-t border-line bg-ground font-semibold">{footer}</tfoot>}
+      </table>
+    </div>
+  )
+}

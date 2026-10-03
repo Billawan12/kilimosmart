@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { background: theme('colors.ground'); }
+  body { @apply font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-display text-ink; }
+  table { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 3px solid #2F8F8A; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-river text-white hover:bg-river-dark; }
+  .btn-quiet { @apply btn border border-line bg-surface text-ink hover:bg-river-soft; }
+  .input { @apply block w-full rounded-md border border-[#8EA3A0] bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted; }
+  .input-error { @apply border-critical; }
+  .panel { @apply rounded-md border border-line bg-surface; }
+}
