@@ -1,0 +1,157 @@
+-- KilimoSmart database schema (SQLite, Third Normal Form, 13 tables)
+-- Telemetry in this project is SIMULATED. See docs/limitations.
+PRAGMA foreign_keys = ON;
+
+-- 1. Lookup: where the pilot runs ------------------------------------------
+CREATE TABLE IF NOT EXISTS geographic_regions (
+    region_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    state_name  TEXT NOT NULL,
+    county_name TEXT NOT NULL,
+    UNIQUE (state_name, county_name)
+);
+
+-- 2. Cooperatives belong to one region ------------------------------------
+CREATE TABLE IF NOT EXISTS cooperatives (
+    cooperative_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name           TEXT NOT NULL,
+    region_id      INTEGER NOT NULL,
+    UNIQUE (name, region_id),
+    FOREIGN KEY (region_id) REFERENCES geographic_regions(region_id)
+);
+
+-- 3. Staff and buyer accounts (farmers never log in) ----------------------
+CREATE TABLE IF NOT EXISTS users (
+    user_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    email          TEXT NOT NULL UNIQUE,
+    password_hash  TEXT NOT NULL,
+    full_name      TEXT NOT NULL CHECK (length(full_name) BETWEEN 2 AND 100),
+    role           TEXT NOT NULL CHECK (role IN ('ADMIN', 'OPERATOR', 'BUYER')),
+    cooperative_id INTEGER,
+    is_active      INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    -- an operator must belong to a cooperative (simple tenancy)
+    CHECK (role <> 'OPERATOR' OR cooperative_id IS NOT NULL),
+    FOREIGN KEY (cooperative_id) REFERENCES cooperatives(cooperative_id)
+);
+
+-- 4. Farmers receive SMS only. County is reached via the cooperative. ------
+CREATE TABLE IF NOT EXISTS farmers (
+    farmer_id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    cooperative_id     INTEGER NOT NULL,
+    full_name          TEXT NOT NULL CHECK (length(full_name) BETWEEN 2 AND 100),
+    -- South Sudan numbers: +211 followed by 9 digits
+    phone_number       TEXT NOT NULL UNIQUE
+        CHECK (phone_number GLOB '+211[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),
+    preferred_language TEXT NOT NULL DEFAULT 'en',
+    created_by_user_id INTEGER NOT NULL,
+    FOREIGN KEY (cooperative_id)     REFERENCES cooperatives(cooperative_id),
+    FOREIGN KEY (created_by_user_id) REFERENCES users(user_id)
+);
+
+-- 5. Lookup: crops ---------------------------------------------------------
+CREATE TABLE IF NOT EXISTS crops (
+    crop_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    crop_code TEXT NOT NULL UNIQUE,   -- SORGHUM, GROUNDNUT
+    crop_name TEXT NOT NULL
+);
+
+-- 6. Field nodes (simulated now, hardware later). The key is stored HASHED.
+CREATE TABLE IF NOT EXISTS sensor_nodes (
+    node_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_uid    TEXT NOT NULL UNIQUE,
+    node_key_hash TEXT NOT NULL,      -- SHA-256 of a high-entropy node key
+    farmer_id     INTEGER NOT NULL,
+    crop_id       INTEGER NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'INACTIVE')),
+    FOREIGN KEY (farmer_id) REFERENCES farmers(farmer_id),
+    FOREIGN KEY (crop_id)   REFERENCES crops(crop_id)
+);
+
+-- 7. Readings (fact table). Ranges mirror the Pydantic ingest schema. ------
+CREATE TABLE IF NOT EXISTS telemetry_readings (
+    reading_id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    node_id                  INTEGER NOT NULL,
+    soil_moisture_percentage REAL NOT NULL
+        CHECK (soil_moisture_percentage >= 0 AND soil_moisture_percentage <= 100),
+    ambient_temperature_c    REAL NOT NULL
+        CHECK (ambient_temperature_c >= -10 AND ambient_temperature_c <= 60),
+    agronomic_index          REAL NOT NULL    -- SIMULATED 0-100 score, not a lab measurement
+        CHECK (agronomic_index >= 0 AND agronomic_index <= 100),
+    recorded_at              TEXT NOT NULL,   -- ISO-8601 from the node
+    ingested_at              TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (node_id) REFERENCES sensor_nodes(node_id)
+);
+CREATE INDEX IF NOT EXISTS idx_readings_node_time ON telemetry_readings (node_id, recorded_at);
+
+-- 8. SMS wording, one row per template and language ------------------------
+CREATE TABLE IF NOT EXISTS alert_templates (
+    template_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_key TEXT NOT NULL UNIQUE,        -- e.g. moisture_low_en
+    locale       TEXT NOT NULL,
+    body         TEXT NOT NULL CHECK (length(body) > 0)
+);
+
+-- 9. Rules: crop + metric + threshold -> template ---------------------------
+CREATE TABLE IF NOT EXISTS alert_rules (
+    rule_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    crop_id     INTEGER NOT NULL,
+    metric      TEXT NOT NULL CHECK (metric IN ('SOIL_MOISTURE', 'TEMPERATURE', 'AGRONOMIC_INDEX')),
+    operator    TEXT NOT NULL CHECK (operator IN ('LT', 'LTE', 'GT', 'GTE')),
+    threshold   REAL NOT NULL,
+    severity    TEXT NOT NULL CHECK (severity IN ('INFO', 'WARNING', 'CRITICAL')),
+    template_id INTEGER NOT NULL,
+    is_active   INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    UNIQUE (crop_id, metric, severity),
+    FOREIGN KEY (crop_id)     REFERENCES crops(crop_id),
+    FOREIGN KEY (template_id) REFERENCES alert_templates(template_id)
+);
+
+-- 10. A rule that fired on a reading (immutable log) -----------------------
+CREATE TABLE IF NOT EXISTS alert_events (
+    event_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    reading_id INTEGER NOT NULL,
+    rule_id    INTEGER NOT NULL,
+    farmer_id  INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (reading_id) REFERENCES telemetry_readings(reading_id),
+    FOREIGN KEY (rule_id)    REFERENCES alert_rules(rule_id),
+    FOREIGN KEY (farmer_id)  REFERENCES farmers(farmer_id)
+);
+
+-- 11. Every SMS attempted (immutable log) ----------------------------------
+CREATE TABLE IF NOT EXISTS sms_messages (
+    sms_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id     INTEGER NOT NULL,
+    phone_number TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    provider     TEXT NOT NULL,            -- AFRICAS_TALKING | LOG
+    provider_ref TEXT,
+    status       TEXT NOT NULL CHECK (status IN ('QUEUED', 'SENT', 'FAILED')),
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (event_id) REFERENCES alert_events(event_id)
+);
+
+-- 12. Pooled listings posted by operators. County via the cooperative. -----
+CREATE TABLE IF NOT EXISTS market_listings (
+    listing_id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    cooperative_id          INTEGER NOT NULL,
+    farmer_id               INTEGER,       -- optional attribution
+    crop_id                 INTEGER NOT NULL,
+    volume_kg               REAL NOT NULL CHECK (volume_kg > 0),
+    asking_price_ssp_per_kg REAL NOT NULL CHECK (asking_price_ssp_per_kg >= 0),
+    status                  TEXT NOT NULL DEFAULT 'AVAILABLE'
+        CHECK (status IN ('AVAILABLE', 'RESERVED', 'SOLD', 'WITHDRAWN')),
+    created_by_user_id      INTEGER NOT NULL,
+    created_at              TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (cooperative_id)     REFERENCES cooperatives(cooperative_id),
+    FOREIGN KEY (farmer_id)          REFERENCES farmers(farmer_id),
+    FOREIGN KEY (crop_id)            REFERENCES crops(crop_id),
+    FOREIGN KEY (created_by_user_id) REFERENCES users(user_id)
+);
+
+-- 13. Payloads the ingest API refused --------------------------------------
+CREATE TABLE IF NOT EXISTS ingest_rejections (
+    rejection_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    raw_body     TEXT NOT NULL,
+    reason       TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
