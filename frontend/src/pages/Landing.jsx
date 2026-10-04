@@ -146,29 +146,118 @@ const Section = ({ id, className = '', children }) => <section id={id} className
 const H2 = ({ children, light }) => <h2 className={`max-w-3xl font-display text-[clamp(2.1rem,4.2vw,3.75rem)] font-bold leading-[1.08] tracking-tight ${light ? 'text-white' : ''}`}>{children}</h2>
 const Kicker = ({ children, light }) => <p className={`mb-3 text-base font-semibold ${light ? 'text-[#E6B94A]' : 'text-terracotta'}`}>{children}</p>
 
-const FACTS = [[76, '%', 0, 'of the national staple food supply is sorghum'], [80, '%', 0, 'of households grow sorghum'], [0.98, ' t/ha', 2, 'national sorghum yield in 2022, mostly rain-fed'], [2, ' acres', 0, 'or less of sorghum on most households’ plots']]
+const FACTS = [[76, '%', 0, 'of South Sudan’s staple food is sorghum, so one dry spell is felt everywhere', '1'], [80, '%', 0, 'of households grow it, mostly on two acres or less', '1'], [0.98, ' t/ha', 2, 'national yield in 2022. There is room to grow', '1'], [13.2, '%', 1, 'use the internet, while far more people hold a basic phone', '2']]
+const CHALLENGES = [['The crop tells you too late', 'By the time leaves wilt, the chance to water, mulch or change course is gone.'], ['Advice cannot be everywhere', 'Extension officers cover huge distances, and insecurity and poor roads make it harder still.'], ['Small harvests sell alone', 'One farmer’s sacks are easy to overlook. A cooperative’s combined harvest is not.']]
+const STEPS = [['A field node reports', 'Soil moisture, temperature and a nutrient index arrive, and every reading is checked. Bad or unknown readings are refused and logged.'], ['The rules decide', 'Limits are set per crop. The same reading always gives the same answer, so every alert can be explained.'], ['The farmer is told', 'A short, plain SMS lands on a basic phone. No app, no data, no login.'], ['Everything is on record', 'Each alert and message is logged for the cooperative: who, what, when, and whether it went.']]
 const PLACES = [
-  { n: 'Juba', s: 'Central Equatoria', scene: <JubaScene />, photo: '/images/juba.jpg', lang: 'Juba Arabic, Bari, English', crops: 'Sorghum and groundnut' },
-  { n: 'Bor', s: 'Jonglei', scene: <BorScene />, photo: '/images/bor.jpg', lang: 'Dinka, Juba Arabic, English', crops: 'Sorghum and groundnut' },
+  { n: 'Juba', s: 'Central Equatoria', scene: <JubaScene />, photo: '/images/juba.jpg', lang: 'Juba Arabic, Bari, English' },
+  { n: 'Bor', s: 'Jonglei', scene: <BorScene />, photo: '/images/bor.jpg', lang: 'Dinka, Juba Arabic, English' },
 ]
-const CHALLENGES = [['Stress shows too late', 'Farmers usually notice drought or heat stress when plants already wilt, when it is hard to irrigate, mulch or change practice.'], ['Advice does not reach every farm', 'Extension staff cannot visit every plot, and insecurity, poor roads and few staff limit even basic coverage.'], ['Small harvests sell alone', 'Limited storage, high post-harvest losses and poor roads leave individual farmers with little to bargain with.']]
-const STEPS = [['A simulator sends readings', 'Soil moisture, temperature and an agronomic index arrive through one validated API.'], ['Rules check each reading', 'Crop limits decide. The same reading always gives the same result.'], ['The farmer gets a short text', 'It goes to a basic phone, and every message is logged.'], ['The cooperative shows buyers', 'Operators post listings. Buyers filter by county and crop.']]
 const PHOTOS = [
   { src: '/images/field-oxen.jpg', alt: 'A farmer standing in front of two oxen on ploughed land, with thatched huts and a palm tree behind', cap: 'Ploughing with oxen', credit: 'Paul Sherar / Samaritan’s Purse, 2016' },
   { src: '/images/field-sorghum.jpg', alt: 'A woman holding cut sorghum heads in a field of flowering sorghum', cap: 'Sorghum, the national staple' },
   { src: '/images/field-crops.jpg', alt: 'A farmer in a wide straw hat holding a hoe in a green crop field', cap: 'Tending the crop by hand' },
   { src: '/images/field-trial.jpg', alt: 'A woman emptying a sack of fertiliser between rows of young crops in a field trial', cap: 'Applying fertiliser in a field trial' },
 ]
-const ALERTS = [['Soil moisture low (18.5%). Irrigate or mulch if water is available.', 'Sorghum below 20% · Groundnut below 25%'], ['High temperature (38.4C). Water early or late in the day and shade seedlings if you can.', 'Sorghum above 38 °C · Groundnut above 36 °C'], ['Nutrient index low (33.0). Ask your cooperative about compost or manure.', 'Sorghum index below 30 · Groundnut below 35']]
+const FEATURES = [
+  ['Works on the phone farmers already have', 'About 48% of people have a mobile connection and 13% use the internet. An SMS needs neither a smartphone nor data.'],
+  ['Speaks the language, in stages', 'English today. Juba Arabic is next, written and checked by a fluent speaker, then Bari and Dinka.'],
+  ['Follows the crop and the season', 'Central Equatoria plants twice a year, roughly April to July and August to November. Each crop gets its own limits, so groundnut is never judged by sorghum’s rules.'],
+  ['Run by the cooperative', 'Farmers never log in. A trusted operator registers them, tunes the rules and posts the harvest for sale.'],
+  ['Private by design', 'Buyers see crop, volume and price by county. They never see a farmer’s phone number.'],
+  ['Ready for real sensors', 'Readings are simulated today. A real device can use the same data format later, with no change to the rules or messages.'],
+]
+
+const RULES = { Sorghum: { moist: 20, temp: 38, idx: 30 }, Groundnut: { moist: 25, temp: 36, idx: 35 } } // same limits as backend/scripts/seed_data.py
+const SEV = { CRITICAL: 'bg-critical-soft text-critical', WARNING: 'bg-warn-soft text-warn' }
+
+function Phone({ children, className = '' }) {
+  return (
+    <div className={`rounded-[1.7rem] border-2 border-[#0f1027] bg-[#24243c] p-3 shadow-2xl ${className}`}>
+      <div className="rounded-lg border-4 border-[#111229] bg-[#c3cfa0] p-3 font-mono text-sm leading-relaxed text-[#15221e]">{children}</div>
+      <div className="mx-auto mt-3 h-2.5 w-14 rounded-full bg-[#34364e]" />
+    </div>
+  )
+}
+
+function Slider({ label, unit, min, max, step, value, onChange }) {
+  return (
+    <label className="block"><span className="flex justify-between text-base font-semibold"><span>{label}</span><span className="font-mono">{value}{unit}</span></span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} className="mt-2 w-full accent-[#0E7490]" /></label>
+  )
+}
+
+function RuleDemo() {
+  const [crop, setCrop] = useState('Sorghum')
+  const [m, setM] = useState(32), [t, setT] = useState(33), [ix, setIx] = useState(60)
+  const r = RULES[crop], alerts = []
+  if (m < r.moist) alerts.push({ sev: 'CRITICAL', rule: `Soil moisture below ${r.moist}%`, msg: `KILIMOSMART: Soil moisture low (${m.toFixed(1)}%). Irrigate or mulch if water is available. Reply not required.` })
+  if (t > r.temp) alerts.push({ sev: 'WARNING', rule: `Temperature above ${r.temp} °C`, msg: `KILIMOSMART: High temperature (${t.toFixed(1)}C). Water early or late in the day and shade seedlings if you can. Reply not required.` })
+  if (ix < r.idx) alerts.push({ sev: 'WARNING', rule: `Nutrient index below ${r.idx}`, msg: `KILIMOSMART: Nutrient index low (${ix.toFixed(1)}). Ask your cooperative about compost or manure. Reply not required.` })
+  const preset = (a, b, c) => () => { setM(a); setT(b); setIx(c) }
+  return (
+    <div className="grid items-start gap-10 lg:grid-cols-[1.1fr_.9fr]">
+      <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm lg:p-8">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Crop">{Object.keys(RULES).map((c) => <button key={c} type="button" aria-pressed={crop === c} onClick={() => setCrop(c)} className={`rounded-full border px-5 py-2 text-base font-semibold transition-colors ${crop === c ? 'border-river bg-river text-white' : 'border-line bg-ground hover:bg-river-soft'}`}>{c}</button>)}</div>
+        <div className="mt-7 space-y-6">
+          <Slider label="Soil moisture" unit="%" min={0} max={60} step={0.5} value={m} onChange={setM} />
+          <Slider label="Temperature" unit=" °C" min={20} max={45} step={0.5} value={t} onChange={setT} />
+          <Slider label="Nutrient index (simulated)" unit="" min={0} max={100} step={1} value={ix} onChange={setIx} />
+        </div>
+        <div className="mt-7 flex flex-wrap gap-2 text-base"><span className="py-2 font-semibold">Try:</span>
+          {[['A dry spell', preset(17, 34, 60)], ['A heatwave', preset(35, 41, 60)], ['Hungry soil', preset(35, 33, 22)], ['All good', preset(32, 33, 60)]].map(([l, f]) => <button key={l} type="button" onClick={f} className="rounded-full border border-line bg-ground px-4 py-2 font-semibold hover:bg-river-soft">{l}</button>)}</div>
+        <ul className="mt-7 space-y-2 text-base" aria-live="polite">
+          {alerts.length === 0 && <li className="text-muted">No rule fires. The farmer’s phone stays quiet.</li>}
+          {alerts.map((a) => <li key={a.rule} className="flex items-center gap-3"><span className={`rounded px-2 py-0.5 text-sm font-semibold ${SEV[a.sev]}`}>{a.sev[0] + a.sev.slice(1).toLowerCase()}</span><span>{a.rule}</span></li>)}
+        </ul>
+      </div>
+      <div className="mx-auto w-full max-w-xs">
+        <Phone><div className="mb-2 flex justify-between text-xs font-bold"><span>SMS</span><span>10:42</span></div>
+          <div className="min-h-[15rem] space-y-3" aria-live="polite">
+            {alerts.length === 0 ? <p className="pt-16 text-center text-base">No new messages.</p> : alerts.map((a) => <div key={a.rule} className="rounded border border-[#15221e]/40 bg-[#d3dcb2] p-2 text-xs"><p>{a.msg}</p><p className="mt-1 text-right font-bold">{a.msg.length}/160</p></div>)}
+          </div></Phone>
+        <p className="mt-4 text-center text-base text-muted">Same limits as the real rule engine. The system is built to hold a repeat alert for 24 hours so farmers are not flooded.</p>
+      </div>
+    </div>
+  )
+}
+
+const OP_ROWS = [['10:42', 'Achol A. ••0001', 'Soil moisture low (18.5%)', 'Sent'], ['11:40', 'Deng B. ••0002', 'Nutrient index low (33.0)', 'Queued'], ['13:05', 'Majok M. ••0102', 'High temperature (38.4C)', 'Sent']]
+const BUY_ROWS = [['Sorghum', 'Juba', '4,200', '850'], ['Groundnut', 'Juba', '1,300', '2,100'], ['Sorghum', 'Bor', '5,600', '780']]
+const TABS = [
+  { id: 'farmer', label: 'The farmer’s phone', points: ['Short, plain-language alerts', 'Works on any phone that can receive a text', 'No sign-in, no app, no data'], mock: () => <Phone className="mx-auto w-64"><div className="mb-2 flex justify-between text-xs font-bold"><span>SMS</span><span>10:42</span></div><p className="min-h-[9rem] text-xs">{SMS}</p></Phone> },
+  { id: 'operator', label: 'The operator’s dashboard', points: ['Register farmers and field nodes', 'Tune alert limits per crop', 'Read every message sent, with its status', 'Post the cooperative’s harvest for sale'], mock: () => (
+    <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-lg"><div className="flex items-center gap-1.5 border-b border-line bg-ground px-4 py-2.5">{['#DA121A', '#E6B94A', '#078930'].map((c) => <span key={c} className="h-3 w-3 rounded-full" style={{ background: c }} />)}<span className="ml-3 text-sm font-semibold">SMS log · Juba cooperative</span></div>
+      <table className="w-full text-left text-sm"><caption className="sr-only">Sample SMS log</caption><thead className="bg-ground"><tr>{['When', 'Farmer', 'Message', 'Status'].map((h) => <th key={h} scope="col" className="px-4 py-2 font-semibold">{h}</th>)}</tr></thead>
+        <tbody className="divide-y divide-line">{OP_ROWS.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i} className="px-4 py-3">{i === 3 ? <span className={`rounded px-2 py-0.5 text-xs font-semibold ${c === 'Sent' ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'}`}>{c}</span> : c}</td>)}</tr>)}</tbody></table>
+      <p className="border-t border-line px-4 py-2 text-xs text-muted">Demo data</p></div>) },
+  { id: 'buyer', label: 'The buyer’s marketplace', points: ['See pooled supply by county and crop', 'Prices in South Sudanese pounds per kg', 'Never sees a farmer’s phone number'], mock: () => (
+    <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-lg"><div className="flex flex-wrap items-center gap-2 border-b border-line bg-ground px-4 py-3 text-sm font-semibold">{['All counties', 'Juba', 'Bor', 'All crops'].map((c, i) => <span key={c} className={`rounded-full border px-3 py-1 ${i === 0 ? 'border-river bg-river text-white' : 'border-line bg-surface'}`}>{c}</span>)}</div>
+      <table className="w-full text-left text-sm"><caption className="sr-only">Sample inventory</caption><thead className="bg-ground"><tr>{['Crop', 'County', 'Volume (kg)', 'SSP per kg'].map((h) => <th key={h} scope="col" className="px-4 py-2 font-semibold">{h}</th>)}</tr></thead>
+        <tbody className="divide-y divide-line">{BUY_ROWS.map((r) => <tr key={r.join()}>{r.map((c, i) => <td key={i} className="px-4 py-3">{c}</td>)}</tr>)}</tbody></table>
+      <p className="border-t border-line px-4 py-2 text-xs text-muted">Demo data</p></div>) },
+]
+
+function Screens() {
+  const [tab, setTab] = useState('operator')
+  const cur = TABS.find((t) => t.id === tab)
+  return (
+    <div>
+      <div role="tablist" aria-label="Screens" className="flex flex-wrap gap-2">{TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`rounded-full border px-5 py-2.5 text-base font-semibold transition-colors ${tab === t.id ? 'border-night bg-night text-white' : 'border-line bg-surface hover:bg-river-soft'}`}>{t.label}</button>)}</div>
+      <div key={tab} role="tabpanel" className="mt-10 grid items-center gap-10 lg:grid-cols-[.8fr_1.2fr]" style={{ animation: 'rise .6s both' }}>
+        <ul className="space-y-4">{cur.points.map((pt) => <li key={pt} className="flex gap-3 text-xl"><span className="mt-2.5 h-3 w-3 shrink-0 rounded-full bg-terracotta" />{pt}</li>)}</ul>
+        <div>{cur.mock()}</div>
+      </div>
+    </div>
+  )
+}
 
 export default function Landing() {
   const [scrolled, setScrolled] = useState(false)
   const [phoneRef, phoneShown] = useReveal(0.3)
-
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24)
-    on()
-    window.addEventListener('scroll', on, { passive: true })
+    on(); window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
 
@@ -178,7 +267,7 @@ export default function Landing() {
         <div className={`hdr mx-auto flex max-w-7xl items-center justify-between px-6 lg:px-10 ${scrolled ? 'h-14' : 'h-20'}`}>
           <a href="#top" className="flex items-center gap-2 font-display text-xl font-semibold" aria-label="KilimoSmart home"><BrandMark />KilimoSmart</a>
           <nav aria-label="Page" className="flex items-center gap-7 text-base font-semibold">
-            {[['#places', 'Juba and Bor'], ['#field', 'In the field'], ['#why', 'Why SMS'], ['#how', 'How it works'], ['#approach', 'Our approach']].map(([h, l]) => <a key={h} href={h} className="hidden hover:underline md:inline">{l}</a>)}
+            {[['#demo', 'Try it'], ['#screens', 'The screens'], ['#south-sudan', 'Made for South Sudan'], ['#places', 'Juba and Bor']].map(([h, l]) => <a key={h} href={h} className="hidden hover:underline lg:inline">{l}</a>)}
             <Link to="/login" className="btn-primary">Sign in</Link>
           </nav>
         </div>
@@ -192,75 +281,77 @@ export default function Landing() {
           <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-night/60 to-transparent" />
           <div className="mx-auto flex h-full max-w-7xl items-end px-6 pb-12 lg:px-10 lg:pb-20">
             <div className="max-w-[34rem]">
-              <p className="rise inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/15 px-4 py-1.5 text-base font-semibold backdrop-blur"><span className="h-2.5 w-2.5 rounded-full bg-[#3DD16F]" />Juba · Bor · South Sudan</p>
-              <h1 className="rise mt-5 font-display text-[clamp(2.25rem,4.2vw,3.75rem)] font-extrabold leading-[1.05] tracking-tight text-white" style={{ '--d': '.15s' }}>Better farm decisions. <em className="font-bold italic text-[#F4B676]">One message</em> at a time.</h1>
-              <p className="rise mt-5 max-w-lg text-lg leading-relaxed text-white/90 lg:text-xl" style={{ '--d': '.3s' }}>Soil alerts by SMS for smallholder sorghum and groundnut farmers along the Nile, and one place for cooperatives to show buyers their combined harvest.</p>
+              <p className="rise inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/15 px-4 py-1.5 text-base font-semibold backdrop-blur"><span className="h-2.5 w-2.5 rounded-full bg-[#3DD16F]" />Prototype · Juba and Bor</p>
+              <h1 className="rise mt-5 font-display text-[clamp(2.4rem,4.6vw,4.25rem)] font-extrabold leading-[1.03] tracking-tight text-white" style={{ '--d': '.15s' }}>Your field <em className="font-bold italic text-[#F4B676]">texts you</em> first.</h1>
+              <p className="rise mt-5 max-w-lg text-lg leading-relaxed text-white/90 lg:text-xl" style={{ '--d': '.3s' }}>KilimoSmart watches soil moisture and heat, and sends a short SMS to the farmer’s basic phone the moment a crop needs attention. Cooperatives see it all in one place, and sell their harvest together.</p>
               <div className="rise mt-7 flex flex-wrap items-center gap-6" style={{ '--d': '.45s' }}>
-                <Link to="/login" className="btn-primary px-7 py-3 text-lg">Sign in</Link>
-                <a href="#problem" className="text-lg font-semibold text-white underline underline-offset-4">See how it works</a>
+                <a href="#demo" className="btn-primary px-7 py-3 text-lg">Try the live demo</a>
+                <Link to="/login" className="text-lg font-semibold text-white underline underline-offset-4">Sign in</Link>
               </div>
             </div>
           </div>
-          <div ref={phoneRef} className="float absolute bottom-10 right-[5%] z-10 hidden w-64 rounded-[1.7rem] border-2 border-[#0f1027] bg-[#24243c] p-3 shadow-2xl md:block lg:right-[8%]" role="img" aria-label="A basic phone receiving a KilimoSmart soil moisture alert">
-            <div className="rounded-lg border-4 border-[#111229] bg-[#c3cfa0] p-3 font-mono text-xs leading-relaxed text-[#15221e]"><div className="mb-2 flex justify-between font-bold"><span>SMS</span><span>10:42</span></div><p className="min-h-[7.5rem]"><Typed text={SMS} start={phoneShown} /></p></div>
+          <div ref={phoneRef} className="float absolute bottom-10 right-[5%] z-10 hidden w-64 md:block lg:right-[8%]" role="img" aria-label="A basic phone receiving a KilimoSmart soil moisture alert">
+            <Phone><div className="mb-2 flex justify-between text-xs font-bold"><span>SMS</span><span>10:42</span></div><p className="min-h-[7.5rem] text-xs"><Typed text={SMS} start={phoneShown} /></p></Phone>
           </div>
         </section>
 
-        <section aria-label="Sorghum in South Sudan" className="relative z-10 -mt-1 bg-night text-white">
-          <div className="mx-auto grid max-w-7xl gap-8 px-6 py-14 lg:px-10 sm:grid-cols-2 lg:grid-cols-4">
-            {FACTS.map(([n, suf, d, l], i) => (
-              <Reveal key={l} delay={i * 100}><p className="font-display text-5xl font-bold text-[#E6B94A] lg:text-6xl"><Count to={n} decimals={d} suffix={suf} /></p><p className="mt-2 text-lg text-white/90">{l} <sup><a href="#sources" className="underline">[1]</a></sup></p></Reveal>
-            ))}
+        <section aria-label="South Sudan in numbers" className="bg-night text-white">
+          <div className="mx-auto grid max-w-7xl gap-8 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4 lg:px-10">
+            {FACTS.map(([n, suf, d, l, src], i) => <Reveal key={l} delay={i * 100}><p className="font-display text-5xl font-bold text-[#E6B94A]"><Count to={n} decimals={d} suffix={suf} /></p><p className="mt-2 text-lg text-white/90">{l} <sup><a href="#sources" className="underline">[{src}]</a></sup></p></Reveal>)}
           </div>
         </section>
 
         <Section id="problem">
           <div className="grid items-center gap-12 lg:grid-cols-[1.15fr_.85fr] lg:gap-16">
-            <Reveal><Kicker>The problem</Kicker><H2>Farming blind, selling alone</H2>
-              <ul className="mt-8 space-y-6">{CHALLENGES.map(([t, b]) => <li key={t} className="flex gap-4"><span className="mt-2.5 h-3 w-3 shrink-0 rounded-full bg-terracotta" /><div><h3 className="text-xl font-semibold">{t}</h3><p className="mt-1 text-lg leading-relaxed text-muted">{b}</p></div></li>)}</ul>
-              <p className="mt-6 text-base text-muted">Based on FAO’s 2023 South Sudan assessment <sup><a href="#sources" className="underline">[1]</a></sup> and the project’s Chapter 1 literature review.</p></Reveal>
+            <Reveal><Kicker>Every season</Kicker><H2>Three things go wrong. We fix them.</H2>
+              <ul className="mt-8 space-y-6">{CHALLENGES.map(([t, b]) => <li key={t} className="flex gap-4"><span className="mt-2.5 h-3 w-3 shrink-0 rounded-full bg-terracotta" /><div><h3 className="text-xl font-semibold">{t}</h3><p className="mt-1 text-lg leading-relaxed text-muted">{b}</p></div></li>)}</ul></Reveal>
             <Reveal delay={150}><figure className="relative"><img src="/images/field-crops.jpg" alt={PHOTOS[2].alt} loading="lazy" className="aspect-[4/5] max-h-[34rem] w-full rounded-2xl object-cover object-[50%_30%] shadow-xl" /><figcaption className="absolute bottom-4 left-4 rounded-full bg-white/95 px-4 py-2 text-base font-semibold">Tending the crop by hand</figcaption></figure></Reveal>
           </div>
         </Section>
 
-        <Section id="places" className="bg-surface">
-          <Reveal><Kicker>The pilot</Kicker><H2>Two places on one river</H2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">The prototype is built for two counties on the Nile: Juba in Central Equatoria and Bor in Jonglei. Each has its own cooperative in the demo, and each grows sorghum and groundnut.</p></Reveal>
+        <Section id="demo" className="bg-surface">
+          <Reveal><Kicker>Try it</Kicker><H2>Be the field. Watch the alert fire.</H2>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">Drag the sliders like the weather is changing. This is the rule engine thinking, with the same limits the real system uses.</p></Reveal>
+          <div className="mt-12"><RuleDemo /></div>
+        </Section>
+
+        <Section id="how" className="bg-night text-white">
+          <div className="grid items-center gap-14 lg:grid-cols-2">
+            <Reveal><Kicker light>Under the hood</Kicker><H2 light>The minute after a reading</H2>
+              <ol className="mt-8 space-y-6">{STEPS.map(([t, b], i) => <li key={t} className="flex gap-4"><span className="w-9 shrink-0 font-display text-3xl font-bold leading-none text-[#E6B94A]">{i + 1}</span><div><h3 className="text-xl font-semibold text-white">{t}</h3><p className="mt-1 text-lg text-white/90">{b}</p></div></li>)}</ol></Reveal>
+            <Reveal delay={150}><div className="rounded-2xl border border-white/20 bg-white/5 p-5"><MoistureChart /></div></Reveal>
+          </div>
+        </Section>
+
+        <Section id="screens">
+          <Reveal><Kicker>One system, three screens</Kicker><H2>Everyone sees what they need. Nothing more.</H2></Reveal>
+          <div className="mt-10"><Screens /></div>
+        </Section>
+
+        <Section id="south-sudan" className="bg-surface">
+          <Reveal><Kicker>Made for South Sudan</Kicker><H2>Built around how farming really works here</H2></Reveal>
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(([t, b], i) => <Reveal key={t} delay={(i % 3) * 100}><div className="h-full rounded-2xl border border-line bg-ground p-7 transition-transform duration-300 hover:-translate-y-1"><span className="mb-4 block h-1.5 w-12 rounded-full bg-terracotta" /><h3 className="text-xl font-semibold">{t}</h3><p className="mt-2 text-lg leading-relaxed text-muted">{b}</p></div></Reveal>)}
+          </div>
+          <Reveal className="mt-10"><p className="rounded-2xl bg-night p-7 text-lg leading-relaxed text-white/90 lg:text-xl"><span className="font-semibold text-[#E6B94A]">Why groundnut?</span> In 2024 the Central Equatoria cabinet declared a groundnut growing year, pointing to groundnut’s fit with the state’s lands and a second planting season from August to December <sup><a href="#sources" className="underline">[3]</a></sup>. KilimoSmart pairs it with sorghum, the national staple, so the rules can show how different crops need different limits.</p></Reveal>
+        </Section>
+
+        <Section id="places">
+          <Reveal><Kicker>The pilot</Kicker><H2>Starting in Juba and Bor</H2>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">Two counties on the Nile, one cooperative in each, growing sorghum and groundnut.</p></Reveal>
           <div className="mt-12 grid gap-8 md:grid-cols-2">
             {PLACES.map((p, i) => (
               <Reveal key={p.n} delay={i * 150}>
                 <article className="group overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-xl">
                   <Photo src={p.photo} alt={`${p.n}, ${p.s}`} className="aspect-[8/5] transition-transform duration-700 group-hover:scale-[1.03]">{p.scene}</Photo>
-                  <div className="p-6"><h3 className="font-display text-3xl font-semibold">{p.n}</h3><p className="text-base font-semibold text-terracotta">{p.s}</p>
-                    <dl className="mt-4 space-y-1 text-base text-muted"><div><dt className="inline font-semibold text-ink">Crops: </dt><dd className="inline">{p.crops}</dd></div><div><dt className="inline font-semibold text-ink">Languages heard: </dt><dd className="inline">{p.lang}</dd></div></dl></div>
+                  <div className="p-6"><h3 className="font-display text-3xl font-semibold">{p.n}</h3><p className="text-lg font-semibold text-terracotta">{p.s}</p><p className="mt-3 text-lg text-muted"><span className="font-semibold text-ink">Languages heard: </span>{p.lang}</p></div>
                 </article>
               </Reveal>
             ))}
           </div>
-          <p className="mt-6 max-w-2xl text-base text-muted">Alerts are in English today. A Juba Arabic version comes first, written and checked by a fluent speaker, then local languages such as Bari and Dinka.</p>
         </Section>
 
-        <Section id="why">
-          <div className="grid items-center gap-14 lg:grid-cols-2">
-            <Reveal><Kicker>Why SMS</Kicker><H2>Most people can receive a text. Few can use an app.</H2>
-              <p className="mt-5 text-lg leading-relaxed text-muted lg:text-xl">At the end of 2025 South Sudan had about 5.89 million mobile connections but only 1.61 million internet users <sup><a href="#sources" className="underline">[2]</a></sup>. An app that needs a smartphone and mobile data leaves most farmers out. A short SMS reaches a basic phone with no data at all.</p>
-              <div className="mt-8 space-y-6" role="img" aria-label="Bars: 48.1 percent of the population has a mobile connection, 13.2 percent use the internet"><Bar label="Mobile connections" value={48.1} color="bg-river" /><Bar label="Internet users" value={13.2} color="bg-terracotta" /></div></Reveal>
-            <Reveal delay={150}>
-              <Photo src="/images/market.jpg" alt="Farmers and a cooperative in South Sudan" className="rounded-2xl border border-line bg-[#F6E9CF] p-6"><PoolScene /></Photo>
-              <p className="mt-3 text-center text-sm text-muted">Many small harvests become one offer buyers can find.</p>
-            </Reveal>
-          </div>
-        </Section>
-
-        <Section id="how" className="bg-night text-white">
-          <div className="grid items-center gap-14 lg:grid-cols-2">
-            <Reveal><Kicker light>How it works</Kicker><H2 light>From a field reading to a farmer’s phone</H2>
-              <ol className="mt-8 space-y-5">{STEPS.map(([t, b], i) => <li key={t} className="flex gap-4"><span className="w-9 shrink-0 font-display text-3xl font-bold leading-none text-[#E6B94A]">{i + 1}</span><div><h3 className="text-xl font-semibold text-white">{t}</h3><p className="text-lg text-white/90">{b}</p></div></li>)}</ol></Reveal>
-            <Reveal delay={150}><div className="rounded-2xl border border-white/20 bg-white/5 p-5"><MoistureChart /></div></Reveal>
-          </div>
-        </Section>
-
-        <Section id="field">
+        <Section id="field" className="bg-surface">
           <Reveal><Kicker>In the field</Kicker><H2>The people this is built for</H2>
             <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">Smallholders who farm by hand and with oxen, on small plots, far from advice and buyers.</p></Reveal>
           <div className="mt-12 grid gap-5 md:grid-cols-3">
@@ -276,44 +367,37 @@ export default function Landing() {
               )
             })}
           </div>
-          <p className="mt-6 text-base text-muted">Photographs are credited where the source is known. Full credits are in docs/photo-credits.md in the project repository.</p>
-        </Section>
-
-        <Section className="bg-surface">
-          <Reveal><Kicker>What a farmer receives</Kicker><H2>Plain words. Under 160 characters.</H2></Reveal>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {ALERTS.map(([m, r], i) => (
-              <Reveal key={m} delay={i * 120}><figure className="h-full rounded-2xl border-2 border-[#111229] bg-[#c3cfa0] p-5 font-mono text-base leading-relaxed text-[#15221e] transition-transform duration-300 hover:-translate-y-1"><blockquote>KILIMOSMART: {m} Reply not required.</blockquote><figcaption className="mt-4 border-t border-[#15221e]/30 pt-3 font-sans text-sm font-semibold">Sent when: {r}</figcaption></figure></Reveal>
-            ))}
-          </div>
-          <p className="mt-6 max-w-2xl text-base text-muted">Limits are starting values from extension guidance. Operators can change them, and they are not certified.</p>
         </Section>
 
         <Section id="approach">
-          <Reveal><Kicker>Our approach</Kicker><H2>Simulated data. <em className="text-terracotta">Real constraints.</em></H2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">This prototype is not a deployed sensor network. It proves the logic, the workflow and the data design first, and says so plainly. Results are software verification, not a field trial.</p></Reveal>
-          <div className="mt-10 grid gap-6 md:grid-cols-2">
-            {[['Simulated', ['Sensor readings', 'Farmer records', 'SMS delivery (sandbox or log file)']], ['Real', ['A design for basic phones and weak connectivity', 'Rule logic with starting thresholds from extension guidance', 'Operator workflows and cooperative marketing']]].map(([t, l], i) => (
-              <Reveal key={t} delay={i * 120}><div className="h-full rounded-2xl border border-line bg-ground p-6"><h3 className="text-xl font-semibold">{t}</h3><ul className="mt-3 list-disc space-y-1 pl-5 text-base text-muted">{l.map((x) => <li key={x}>{x}</li>)}</ul></div></Reveal>
-            ))}
+          <div className="grid items-center gap-10 lg:grid-cols-2">
+            <Reveal><Kicker>Where it stands</Kicker><H2>A working prototype with <em className="text-terracotta">simulated sensors</em></H2>
+              <p className="mt-5 text-lg leading-relaxed text-muted lg:text-xl">The sign-in, the rules, the messages and the dashboards all work the way they will in the field. The field readings are simulated for now, and swapping in real devices does not change the rest.</p></Reveal>
+            <Reveal delay={150}><div className="grid gap-4 sm:grid-cols-2">
+              {[['Simulated for now', ['Sensor readings', 'Farmer records', 'SMS delivery (sandbox or log file)']], ['Real and working', ['Rule logic and alert messages', 'Sign-in and role-based access', 'Operator and buyer screens']]].map(([t, l]) => <div key={t} className="rounded-2xl border border-line bg-surface p-6"><h3 className="text-xl font-semibold">{t}</h3><ul className="mt-3 list-disc space-y-1 pl-5 text-lg text-muted">{l.map((x) => <li key={x}>{x}</li>)}</ul></div>)}
+            </div></Reveal>
           </div>
-          <Reveal className="mt-10"><p className="text-base font-semibold">Where it fits</p>
-            <ul className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">{['SDG 2 Zero Hunger', 'SDG 8 Decent Work and Economic Growth', 'SDG 9 Industry, Innovation and Infrastructure', 'African Union Agenda 2063, Aspiration 1', 'South Sudan CAMP and National Development Strategy'].map((c) => <li key={c} className="rounded-full border border-line bg-ground px-4 py-2">{c}</li>)}</ul></Reveal>
+          <p className="mt-10 text-base text-muted">Aligned with UN Sustainable Development Goals 2, 8 and 9, African Union Agenda 2063 (Aspiration 1) and South Sudan’s Comprehensive Agriculture Master Plan.</p>
         </Section>
 
-        <section className="bg-terracotta text-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-14 lg:px-10"><h2 className="font-display text-3xl font-bold text-white sm:text-4xl">See the prototype for yourself.</h2><Link to="/login" className="rounded-md bg-white px-8 py-4 text-lg font-semibold text-terracotta hover:bg-ground">Sign in</Link></div></section>
+        <section className="bg-terracotta text-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-14 lg:px-10"><h2 className="font-display text-3xl font-bold text-white sm:text-4xl">Ready to see it work?</h2><Link to="/login" className="rounded-md bg-white px-8 py-4 text-lg font-semibold text-terracotta hover:bg-ground">Sign in to the prototype</Link></div></section>
 
         <section id="sources" className="mx-auto max-w-7xl px-6 py-14 lg:px-10">
-          <h2 className="font-display text-2xl font-semibold">Sources</h2>
-          <ol className="mt-4 space-y-2 text-base text-muted"><li>[1] Food and Agriculture Organization of the United Nations. (2023). <i>South Sudan: Hand-in-Hand Investment Forum 2023.</i> fao.org/hand-in-hand</li><li>[2] DataReportal. (2026). <i>Digital 2026: South Sudan.</i> datareportal.com/reports/digital-2026-south-sudan</li></ol>
-          <p className="mt-4 text-base text-muted">Drawn scenes on this page are illustrations; photographs are credited in the field section. Place names are shown only to place the pilot.</p>
+          <h2 className="font-display text-2xl font-semibold">Where the facts come from</h2>
+          <ol className="mt-4 space-y-2 text-base text-muted">
+            <li>[1] Food and Agriculture Organization of the United Nations. (2023). <i>South Sudan: Hand-in-Hand Investment Forum 2023.</i> fao.org/hand-in-hand</li>
+            <li>[2] DataReportal. (2026). <i>Digital 2026: South Sudan.</i> datareportal.com/reports/digital-2026-south-sudan</li>
+            <li>[3] Radio Tamazuj. (2024, June 6). <i>Central Equatoria declares season for growing groundnuts.</i> radiotamazuj.org</li>
+            <li>[4] FAO. (2009). <i>Southern Sudan Agrometeorology Update, July 2009.</i> fao.org (SIFSIA documents)</li>
+          </ol>
+          <p className="mt-4 text-base text-muted">Drawn scenes are illustrations. Photographs are credited where the source is known.</p>
         </section>
       </main>
 
       <footer className="bg-night text-white">
         <div className="flex h-1.5" aria-hidden="true">{FLAG.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</div>
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-base lg:px-10 text-white/85">
-          <p>KilimoSmart · SWE 4900A capstone · USIU-Africa · Fall 2026 · Madut Chan · “Kilimo” means farming in Swahili</p>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-base text-white/85 lg:px-10">
+          <p>KilimoSmart · A USIU-Africa capstone project by Madut Chan · “Kilimo” means farming in Swahili</p>
           <Link to="/login" className="font-semibold text-white underline">Sign in</Link>
         </div>
       </footer>
