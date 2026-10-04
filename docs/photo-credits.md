@@ -4,11 +4,11 @@ Check every row before the final submission. Photos of identifiable people from 
 
 | File on the site | Original file name | Source | Licence or permission | Location confirmed? |
 |---|---|---|---|---|
-| `hero.jpg` | `img_001.jpg` | Not recorded. **Find and add the source.** | To confirm | To confirm |
-| `field-oxen.jpg` | `1661SD-C-102.jpg` | Paul Sherar, copyright Samaritan's Purse, 2016 (from the file's own metadata). Caption in the file refers to an ox plough recipient | To confirm. Ask Samaritan's Purse if unsure | To confirm |
-| `field-sorghum.jpg` | `images.jpeg` | Not recorded. **Find and add the source.** | To confirm | To confirm |
-| `field-crops.jpg` | `RF1393083.jpg` | Not recorded. The "RF" number pattern suggests a stock-photo library. **Check the licence.** | To confirm | To confirm |
-| `field-trial.jpg` | `fao_25112_0133.jpg` | File name suggests the FAO photo library. **Confirm.** | To confirm | To confirm |
+| `hero.webp` | `img_001.jpg` | Not recorded. **Find and add the source.** | To confirm | To confirm |
+| `field-oxen.webp` | `1661SD-C-102.jpg` | Paul Sherar, copyright Samaritan's Purse, 2016 (from the file's own metadata). Caption in the file refers to an ox plough recipient | To confirm. Ask Samaritan's Purse if unsure | To confirm |
+| `field-sorghum.webp` | `images.jpeg` | Not recorded. **Find and add the source.** | To confirm | To confirm |
+| `field-crops.webp` | `RF1393083.jpg` | Not recorded. The "RF" number pattern suggests a stock-photo library. **Check the licence.** | To confirm | To confirm |
+| `field-trial.webp` | `fao_25112_0133.jpg` | File name suggests the FAO photo library. **Confirm.** | To confirm | To confirm |
 
 ## Not used
 
