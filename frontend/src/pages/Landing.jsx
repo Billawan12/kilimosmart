@@ -549,7 +549,7 @@ export default function Landing() {
         </Section>
 
         <section className="relative isolate overflow-hidden bg-night text-white">
-          {!lite && <Pic src="/images/hero.webp" srcSet="/images/hero-800.webp 800w, /images/hero.webp 1200w" sizes="100vw" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_38%]" />}
+          {!lite && <Pic src="/images/2023-04-04-ethiopia-grains.jpg" srcSet="/2023-04-04-ethiopia-grains.jpg 800w, /images/2023-04-04-ethiopia-grains.jpg 1200w" sizes="100vw" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_38%]" />}
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-night/95 via-night/70 to-night/15" />
           <div className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
             <Reveal>
@@ -582,7 +582,7 @@ export default function Landing() {
             ))}
           </div>
           <div className="mt-14 flex flex-wrap items-center justify-between gap-5 border-t border-white/20 pt-6 text-base text-white/80">
-            <p>© 2026 KilimoSmart · Built for Juba and Bor, South Sudan · Designed and built by Madut Chan</p>
+            <p>© 2026 KilimoSmart · South Sudan · Designed and built by Madut Chan</p>
             <div className="flex flex-wrap items-center gap-5">
               <span>English{kb > 0 ? ` · ${kb} KB page` : ''}</span>
               <button type="button" aria-pressed={lite} onClick={() => setLite(!lite)} className="rounded-md border border-white/40 px-4 py-2 font-semibold hover:bg-white/10">{lite ? 'Lite mode: on' : 'Lite mode: off'}</button>
