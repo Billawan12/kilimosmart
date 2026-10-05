@@ -179,6 +179,12 @@ const FEATURES = [
   ['Ready for real sensors', 'Readings are simulated today. A real device can use the same data format later, with no change to the rules or messages.'],
 ]
 
+const NAV = [['demo', 'Try it'], ['how', 'How it works'], ['screens', 'Screens'], ['south-sudan', 'South Sudan'], ['places', 'The pilot'], ['faq', 'FAQ']]
+const FOOT = [
+  ['Product', [['#demo', 'Try the live demo'], ['#how', 'How it works'], ['#screens', 'The three screens'], ['#market', 'The market side']]],
+  ['Made for South Sudan', [['#south-sudan', 'Basic phones'], ['#south-sudan', 'Local languages'], ['#south-sudan', 'Crops and seasons'], ['#field', 'In the field']]],
+  ['The pilot', [['#places', 'Juba'], ['#places', 'Bor'], ['#places', 'Farming year'], ['#faq', 'Questions']]],
+]
 const FAQ = [
   ['Do farmers need a smartphone or internet?', 'No. Farmers get alerts as ordinary text messages on any phone. Only cooperative staff and buyers use the web screens.'],
   ['Is it running on real sensors?', 'Not yet. The field readings are simulated. Everything after them, the rules, messages, logs and dashboards, works as it will in the field, and real devices can plug in later through the same data format.'],
@@ -310,27 +316,56 @@ export default function Landing() {
   const [phoneRef, phoneShown] = useReveal(0.3)
   const [lite, setLite] = useState(() => typeof navigator !== 'undefined' && Boolean(navigator.connection && navigator.connection.saveData))
   const [kb, setKb] = useState(0)
+  const [menu, setMenu] = useState(false)
+  const [active, setActive] = useState('')
+  const [progress, setProgress] = useState(0)
   useEffect(() => {
     const measure = () => setKb(Math.round(performance.getEntriesByType('resource').reduce((n, r) => n + (r.encodedBodySize || r.transferSize || 0), 0) / 1024))
     if (document.readyState === 'complete') measure(); else window.addEventListener('load', measure, { once: true })
   }, [lite])
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 24)
+    const on = () => { setScrolled(window.scrollY > 24); const h = document.documentElement.scrollHeight - window.innerHeight; setProgress(h > 0 ? Math.min(100, (window.scrollY / h) * 100) : 0); const f = document.getElementById('faq'); if (window.scrollY < 300 || (f && f.getBoundingClientRect().bottom < window.innerHeight * 0.4)) setActive('') }
     on(); window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
+  }, [])
+
+  useEffect(() => {
+    const els = NAV.map(([id]) => document.getElementById(id)).filter(Boolean)
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)), { rootMargin: '-35% 0px -60% 0px' })
+    els.forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [])
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && setMenu(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
   }, [])
 
   return (
     <Lite.Provider value={lite}>
     <div className={`scroll-smooth bg-ground text-ink ${lite ? 'lite' : ''}`}>
       <header className={`sticky top-0 z-40 border-b border-line bg-ground/90 backdrop-blur ${scrolled ? 'shadow-md' : ''}`}>
-        <div className={`hdr mx-auto flex max-w-7xl items-center justify-between px-6 lg:px-10 ${scrolled ? 'h-14' : 'h-20'}`}>
-          <a href="#top" className="flex items-center gap-2 font-display text-xl font-semibold" aria-label="KilimoSmart home"><BrandMark />KilimoSmart</a>
-          <nav aria-label="Page" className="flex items-center gap-7 text-base font-semibold">
-            {[['#demo', 'Try it'], ['#screens', 'The screens'], ['#south-sudan', 'Made for South Sudan'], ['#faq', 'FAQ']].map(([h, l]) => <a key={h} href={h} className="hidden hover:underline lg:inline">{l}</a>)}
-            <Link to="/login" className="btn-primary">Sign in</Link>
+        <div className={`hdr mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 lg:px-10 ${scrolled ? 'h-16' : 'h-20'}`}>
+          <a href="#top" className="flex items-center gap-3" aria-label="KilimoSmart home">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-night text-white"><BrandMark /></span>
+            <span className="leading-tight"><span className="block font-display text-xl font-bold">KilimoSmart</span><span className="hidden text-sm text-muted sm:block">SMS-first farm advice</span></span>
+          </a>
+          <nav aria-label="Primary" className="hidden items-center gap-1 rounded-full border border-line bg-white/80 p-1.5 shadow-sm xl:flex">
+            {NAV.map(([id, l]) => <a key={id} href={`#${id}`} aria-current={active === id ? 'true' : undefined} className={`rounded-full px-4 py-2 text-base font-semibold transition-colors ${active === id ? 'bg-night text-white' : 'text-ink hover:bg-river-soft'}`}>{l}</a>)}
           </nav>
+          <div className="flex items-center gap-3">
+            <Link to="/login" className="btn-primary shrink-0 whitespace-nowrap px-5 py-2.5 text-base sm:px-6">Sign in</Link>
+            <button type="button" aria-expanded={menu} aria-controls="mobile-menu" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-white xl:hidden">
+              <svg viewBox="0 0 24 24" className="h-6 w-6 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{menu ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
+            </button>
+          </div>
         </div>
+        {menu && (
+          <nav id="mobile-menu" aria-label="Primary mobile" className="border-t border-line bg-ground px-6 pb-6 pt-2 xl:hidden">
+            <ul>{NAV.map(([id, l]) => <li key={id} className="border-b border-line last:border-0"><a href={`#${id}`} onClick={() => setMenu(false)} aria-current={active === id ? 'true' : undefined} className={`flex items-center justify-between py-4 text-xl font-semibold ${active === id ? 'text-terracotta' : ''}`}>{l}<span aria-hidden="true" className="text-muted">→</span></a></li>)}</ul>
+          </nav>
+        )}
+        <div className="h-0.5" aria-hidden="true"><div className="h-0.5 bg-terracotta" style={{ width: `${progress}%` }} /></div>
         <div className="flex h-1.5" aria-hidden="true">{FLAG.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</div>
       </header>
 
@@ -513,14 +548,47 @@ export default function Landing() {
           </div>
         </Section>
 
-        <section className="bg-terracotta text-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-8 px-6 py-14 lg:px-10"><div><h2 className="font-display text-3xl font-bold text-white sm:text-4xl">Ready to see it work?</h2><Link to="/login" className="mt-6 inline-block rounded-md bg-white px-8 py-4 text-lg font-semibold text-terracotta hover:bg-ground">Sign in to the prototype</Link></div><figure className="hidden w-60 shrink-0 lg:block lg:-mt-28"><div className="aspect-[4/5] overflow-hidden rounded-2xl border-4 border-white shadow-2xl"><Pic src="/images/portrait-seedlings.webp" alt="A woman holding a bundle of rice seedlings beside a flooded field" className="h-full w-full object-cover object-[50%_20%]" /></div></figure></div></section>
+        <section className="relative isolate overflow-hidden bg-night text-white">
+          {!lite && <Pic src="/images/hero.webp" srcSet="/images/hero-800.webp 800w, /images/hero.webp 1200w" sizes="100vw" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_38%]" />}
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-night/95 via-night/70 to-night/15" />
+          <div className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
+            <Reveal>
+              <h2 className="max-w-xl font-display text-[clamp(2.25rem,4.4vw,4rem)] font-extrabold leading-[1.05] text-white">Ready to see it work?</h2>
+              <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/90 lg:text-xl">Open the operator and buyer screens and try the system for yourself.</p>
+              <div className="mt-8 flex flex-wrap items-center gap-6">
+                <Link to="/login" className="rounded-md bg-white px-8 py-4 text-lg font-semibold text-terracotta hover:bg-ground">Sign in</Link>
+                <a href="#demo" className="text-lg font-semibold text-white underline underline-offset-4">Try the live demo first</a>
+              </div>
+            </Reveal>
+          </div>
+        </section>
       </main>
 
       <footer className="bg-night text-white">
         <div className="flex h-1.5" aria-hidden="true">{FLAG.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</div>
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-base text-white/85 lg:px-10">
-          <div><p>KilimoSmart · A USIU-Africa capstone project by Madut Chan · “Kilimo” means farming in Swahili</p><p className="mt-1 text-sm text-white/75">Drawn scenes are illustrations. {kb > 0 && `This page loaded about ${kb} KB. `}Built light on purpose.</p></div>
-          <div className="flex items-center gap-5"><button type="button" aria-pressed={lite} onClick={() => setLite(!lite)} className="rounded-md border border-white/50 px-4 py-2 font-semibold hover:bg-white/10">{lite ? 'Lite mode: on' : 'Lite mode: off'}</button><Link to="/login" className="font-semibold text-white underline">Sign in</Link></div>
+        <div className="mx-auto max-w-7xl px-6 pb-8 pt-16 lg:px-10">
+          <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+            <div>
+              <a href="#top" className="flex items-center gap-3" aria-label="Back to top"><span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10"><BrandMark /></span><span className="font-display text-2xl font-bold">KilimoSmart</span></a>
+              <p className="mt-5 max-w-sm text-lg leading-relaxed text-white/85">Soil alerts by SMS for smallholder farmers, and one place for cooperatives to sell their harvest together.</p>
+              <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-1.5 text-base"><span className="h-2.5 w-2.5 rounded-full bg-[#3DD16F]" />Prototype · simulated sensors</p>
+              <p className="mt-5 text-base text-white/75">“Kilimo” means farming in Swahili.</p>
+            </div>
+            {FOOT.map(([h, links]) => (
+              <nav key={h} aria-label={h}>
+                <h3 className="text-base font-semibold text-[#E6B94A]">{h}</h3>
+                <ul className="mt-4 space-y-3 text-lg">{links.map(([href, l]) => <li key={l}><a href={href} className="text-white/90 underline-offset-4 hover:text-white hover:underline">{l}</a></li>)}</ul>
+              </nav>
+            ))}
+          </div>
+          <div className="mt-14 flex flex-wrap items-center justify-between gap-5 border-t border-white/20 pt-6 text-base text-white/80">
+            <p>© 2026 KilimoSmart · Built for Juba and Bor, South Sudan · Designed and built by Madut Chan</p>
+            <div className="flex flex-wrap items-center gap-5">
+              <span>English{kb > 0 ? ` · ${kb} KB page` : ''}</span>
+              <button type="button" aria-pressed={lite} onClick={() => setLite(!lite)} className="rounded-md border border-white/40 px-4 py-2 font-semibold hover:bg-white/10">{lite ? 'Lite mode: on' : 'Lite mode: off'}</button>
+              <Link to="/login" className="rounded-md bg-white px-5 py-2 font-semibold text-night hover:bg-ground">Sign in</Link>
+            </div>
+          </div>
         </div>
       </footer>
     </div>
