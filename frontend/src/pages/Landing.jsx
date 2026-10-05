@@ -114,11 +114,11 @@ const Sack = ({ x, y, s = 1 }) => (
 function PoolScene() {
   const [ref, shown] = useReveal(0.4)
   return (
-    <svg ref={ref} viewBox="0 0 520 230" role="img" aria-label="Illustration: three small sacks of sorghum combining into one larger cooperative offer" className="w-full">
+    <svg ref={ref} viewBox="0 0 520 252" role="img" aria-label="Illustration: three small sacks of sorghum combining into one larger cooperative offer" className="w-full">
       {[[55, 190], [120, 190], [185, 190]].map(([x, y], i) => <g key={x} style={{ opacity: shown ? 1 : 0, transition: 'opacity .8s', transitionDelay: `${i * 200}ms` }}><Sack x={x} y={y} /></g>)}
       <path d="M240 140 h55 m-14 -14 l14 14 l-14 14" stroke="#8B3A1F" strokeWidth="4" fill="none" strokeLinecap="round" />
       <g style={{ opacity: shown ? 1 : 0, transition: 'opacity .9s 0.9s' }}><Sack x={345} y={190} s={1.25} /><Sack x={415} y={190} s={2.1} /><Sack x={485} y={190} s={1.25} /></g>
-      <text x="20" y="218" fontSize="14" fill="#4A5568">Many small lots</text><text x="330" y="218" fontSize="14" fill="#4A5568" fontWeight="700">One cooperative offer</text>
+      <text x="14" y="238" fontSize="22" fill="#4A5568">Many small lots</text><text x="506" y="238" fontSize="22" fill="#4A5568" fontWeight="700" textAnchor="end">One cooperative offer</text>
     </svg>
   )
 }
@@ -160,9 +160,10 @@ const FACTS = [[76, '%', 0, 'of South Sudan’s staple food is sorghum, so one d
 const CHALLENGES = [['The crop tells you too late', 'By the time leaves wilt, the chance to water, mulch or change course is gone.'], ['Advice cannot be everywhere', 'Extension officers cover huge distances, and insecurity and poor roads make it harder still.'], ['Small harvests sell alone', 'One farmer’s sacks are easy to overlook. A cooperative’s combined harvest is not.']]
 const STEPS = [['A field node reports', 'Soil moisture, temperature and a nutrient index arrive, and every reading is checked. Bad or unknown readings are refused and logged.'], ['The rules decide', 'Limits are set per crop. The same reading always gives the same answer, so every alert can be explained.'], ['The farmer is told', 'A short, plain SMS lands on a basic phone. No app, no data, no login.'], ['Everything is on record', 'Each alert and message is logged for the cooperative: who, what, when, and whether it went.']]
 const PLACES = [
-  { n: 'Juba', s: 'Central Equatoria', scene: <JubaScene />, photo: '/images/juba.webp', lang: 'Juba Arabic, Bari, English' },
-  { n: 'Bor', s: 'Jonglei', scene: <BorScene />, photo: '/images/bor.webp', lang: 'Dinka, Juba Arabic, English' },
+  { n: 'Juba', s: 'Central Equatoria', scene: <JubaScene />, photo: '/images/juba.webp', lang: 'Juba Arabic, Bari, English', tag: 'Pilot site 1', coop: 'Juba Farmers Cooperative (demo)' },
+  { n: 'Bor', s: 'Jonglei', scene: <BorScene />, photo: '/images/bor.webp', lang: 'Dinka, Juba Arabic, English', tag: 'Pilot site 2', coop: 'Bor Farmers Cooperative (demo)' },
 ]
+const GLANCE = [['2', 'counties'], ['20', 'demo farmers'], ['4', 'simulated field nodes']]
 const PHOTOS = [
   { src: '/images/field-oxen.webp', alt: 'A farmer standing in front of two oxen on ploughed land, with thatched huts and a palm tree behind', cap: 'Ploughing with oxen', credit: 'Paul Sherar / Samaritan’s Purse, 2016' },
   { src: '/images/field-sorghum.webp', alt: 'A woman holding cut sorghum heads in a field of flowering sorghum', cap: 'Sorghum, the national staple' },
@@ -188,6 +189,7 @@ const FAQ = [
   ['Why sorghum and groundnut?', 'Sorghum is the national staple. Groundnut is the second pilot crop, so the rules can show how different crops need different limits.'],
   ['Can I try it?', 'Yes. Use the live demo above, or sign in if you have an account.'],
 ]
+
 
 const RULES = { Sorghum: { moist: 20, temp: 38, idx: 30 }, Groundnut: { moist: 25, temp: 36, idx: 35 } } // same limits as backend/scripts/seed_data.py
 const SEV = { CRITICAL: 'bg-critical-soft text-critical', WARNING: 'bg-warn-soft text-warn' }
@@ -258,6 +260,36 @@ const TABS = [
         <tbody className="divide-y divide-line">{BUY_ROWS.map((r) => <tr key={r.join()}>{r.map((c, i) => <td key={i} className="px-4 py-3">{c}</td>)}</tr>)}</tbody></table>
       <p className="border-t border-line px-4 py-2 text-xs text-muted">Demo data</p></div>) },
 ]
+
+function SeasonBar() {
+  const [ref, shown] = useReveal(0.4)
+  const M = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+  const cls = (i) => (i >= 3 && i <= 6 ? 'bg-river' : i >= 7 && i <= 10 ? 'bg-terracotta' : i === 11 ? 'bg-terracotta/40' : 'bg-line')
+  return (
+    <div ref={ref} className="rounded-2xl border border-line bg-ground p-6 shadow-sm lg:p-8">
+      <h3 className="font-display text-2xl font-semibold">Juba’s farming year</h3>
+      <p className="mt-2 max-w-3xl text-lg leading-relaxed text-muted">Central Equatoria plants twice a year: roughly April to July, then August to November. Sorghum takes three to six months from sowing to harvest, depending on the variety. Alerts matter most while crops are growing.</p>
+      <div className="mt-6 grid grid-cols-12 gap-1.5" role="img" aria-label="Calendar: first planting season April to July, second season August to November, extending to December for groundnut">
+        {M.map((m, i) => <div key={i}><div className={`h-10 rounded-md ${cls(i)}`} style={{ transformOrigin: 'left', transform: shown ? 'scaleX(1)' : 'scaleX(0)', transition: `transform .6s ${i * 70}ms cubic-bezier(.2,.7,.2,1)` }} /><p className="mt-1 text-center text-sm font-semibold">{m}</p></div>)}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-base">
+        <span><i className="mr-2 inline-block h-3 w-3 rounded-sm bg-river" />First season</span>
+        <span><i className="mr-2 inline-block h-3 w-3 rounded-sm bg-terracotta" />Second season</span>
+        <span><i className="mr-2 inline-block h-3 w-3 rounded-sm bg-terracotta/40" />Groundnut’s second season runs into December</span>
+      </div>
+      <p className="mt-3 text-sm text-muted">Sources: FAO (2009); Radio Tamazuj (2024).</p>
+    </div>
+  )
+}
+
+function Tile({ src, alt, cap, pos = '50% 50%', className = '' }) {
+  return (
+    <figure className={`group relative h-full min-h-[16rem] overflow-hidden rounded-2xl shadow-lg ${className}`}>
+      <Pic src={src} alt={alt} style={{ objectPosition: pos }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+      <figcaption className="absolute bottom-4 left-4 rounded-full bg-white/95 px-4 py-2 text-base font-semibold">{cap}</figcaption>
+    </figure>
+  )
+}
 
 function Screens() {
   const [tab, setTab] = useState('operator')
@@ -361,27 +393,71 @@ export default function Landing() {
           <div className="mt-10"><Screens /></div>
         </Section>
 
+        <Section id="market">
+          <div className="grid items-center gap-14 lg:grid-cols-[1.1fr_.9fr]">
+            <Reveal>
+              <figure className="relative pb-12 lg:pr-6">
+                <div className="aspect-[16/10] overflow-hidden rounded-2xl shadow-xl"><Pic src="/images/market.webp" alt="Two women selling grains and spices at a market stall" className="h-full w-full object-cover" /></div>
+                <div className="absolute bottom-0 right-0 w-72 rounded-xl bg-[#F6E9CF] p-3 shadow-2xl lg:-right-2"><PoolScene /></div>
+              </figure>
+            </Reveal>
+            <Reveal delay={150}><Kicker>The market side</Kicker><H2>Many small lots, one offer</H2>
+              <p className="mt-5 text-lg leading-relaxed text-muted lg:text-xl">Alone, a farmer’s sacks are easy to overlook. Together, a cooperative can list tonnes. Buyers filter by county and crop and see prices in South Sudanese pounds per kilogram.</p>
+              <ul className="mt-6 space-y-3 text-lg">{['Operators post listings for the whole cooperative', 'Buyers filter by county and crop', 'Farmers’ phone numbers stay private'].map((t) => <li key={t} className="flex gap-3"><span className="mt-2.5 h-3 w-3 shrink-0 rounded-full bg-terracotta" />{t}</li>)}</ul></Reveal>
+          </div>
+        </Section>
+
         <Section id="south-sudan" className="bg-surface">
           <Reveal><Kicker>Made for South Sudan</Kicker><H2>Built around how farming really works here</H2></Reveal>
           <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(([t, b], i) => <Reveal key={t} delay={(i % 3) * 100}><div className="h-full rounded-2xl border border-line bg-ground p-7 transition-transform duration-300 hover:-translate-y-1"><span className="mb-4 block h-1.5 w-12 rounded-full bg-terracotta" /><h3 className="text-xl font-semibold">{t}</h3><p className="mt-2 text-lg leading-relaxed text-muted">{b}</p></div></Reveal>)}
+            {[{ f: 0 }, { f: 1 }, { photo: ['/images/field-weeding.webp', 'A woman crouching to weed a field of young crops by hand', 'Weeding by hand', '40% 50%'], cls: 'lg:row-span-2' }, { f: 2 }, { f: 3 }, { f: 4 }, { f: 5 }, { photo: ['/images/field-hoe.webp', 'A man bending over a hoe in a green field with trees behind', 'Working the land'] }].map((c, i) => (
+              <Reveal key={i} delay={(i % 3) * 100} className={c.cls || ''}>
+                {c.photo
+                  ? <Tile src={c.photo[0]} alt={c.photo[1]} cap={c.photo[2]} pos={c.photo[3]} />
+                  : <div className="h-full rounded-2xl border border-line bg-ground p-7 transition-transform duration-300 hover:-translate-y-1"><span className="mb-4 block h-1.5 w-12 rounded-full bg-terracotta" /><h3 className="text-xl font-semibold">{FEATURES[c.f][0]}</h3><p className="mt-2 text-lg leading-relaxed text-muted">{FEATURES[c.f][1]}</p></div>}
+              </Reveal>
+            ))}
           </div>
-          <Reveal className="mt-10"><p className="rounded-2xl bg-night p-7 text-lg leading-relaxed text-white/90 lg:text-xl"><span className="font-semibold text-[#E6B94A]">Why groundnut?</span> In 2024 the Central Equatoria cabinet declared a groundnut growing year, pointing to groundnut’s fit with the state’s lands and a second planting season from August to December (Radio Tamazuj, 2024). KilimoSmart pairs it with sorghum, the national staple, so the rules can show how different crops need different limits.</p></Reveal>
+          <Reveal className="mt-10">
+            <div className="grid gap-6 md:grid-cols-2">
+              <p className="rounded-2xl bg-night p-7 text-lg leading-relaxed text-white/90 lg:text-xl"><span className="font-semibold text-[#E6B94A]">Why groundnut?</span> In 2024 the Central Equatoria cabinet declared a groundnut growing year, pointing to groundnut’s fit with the state’s lands and a second planting season from August to December (Radio Tamazuj, 2024). KilimoSmart pairs it with sorghum, the national staple, so the rules can show how different crops need different limits.</p>
+              <div className="relative min-h-[18rem] overflow-hidden rounded-2xl">
+                <Pic src="/images/rice-seedlings.webp" alt="A woman holding a bunch of young rice seedlings beside flooded paddies" className="absolute inset-0 h-full w-full object-cover object-[50%_30%]" />
+                <div className="absolute inset-0 bg-gradient-to-t from-night/95 via-night/55 to-night/15" />
+                <div className="relative flex h-full min-h-[18rem] flex-col justify-end p-7 text-white"><p className="font-semibold text-[#E6B94A]">Room to grow</p><p className="mt-2 text-lg leading-relaxed lg:text-xl">More crops, same system. Rice is one of South Sudan’s four priority value chains (FAO, 2023), and a new crop only needs its own limits in the rules table.</p></div>
+              </div>
+            </div>
+          </Reveal>
         </Section>
 
-        <Section id="places">
-          <Reveal><Kicker>The pilot</Kicker><H2>Starting in Juba and Bor</H2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted lg:text-xl">Two counties on the Nile, one cooperative in each, growing sorghum and groundnut.</p></Reveal>
+        <Section id="places" className="relative isolate overflow-hidden bg-surface">
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1200 800" preserveAspectRatio="none">
+            <path d="M-50 120 C250 40 350 260 620 200 S980 80 1250 260" fill="none" stroke="#2F8FA8" strokeOpacity=".13" strokeWidth="46" strokeLinecap="round" />
+            <path d="M-50 660 C300 580 420 780 700 700 S1020 580 1250 720" fill="none" stroke="#E6B94A" strokeOpacity=".18" strokeWidth="34" strokeLinecap="round" />
+          </svg>
+          <div className="flex flex-wrap items-end justify-between gap-10 lg:flex-nowrap">
+            <Reveal className="lg:max-w-lg"><Kicker>The pilot</Kicker><H2>Starting in Juba and Bor</H2>
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted lg:text-xl">Two counties on the Nile, one cooperative in each, growing sorghum and groundnut.</p></Reveal>
+            <Reveal delay={150}><dl className="grid grid-cols-3 gap-3">{GLANCE.map(([n, l]) => <div key={l} className="rounded-2xl border border-line bg-white/80 px-4 py-4 text-center shadow-sm backdrop-blur"><dt className="font-display text-4xl font-bold text-terracotta">{n}</dt><dd className="mt-1 text-base text-muted">{l}</dd></div>)}</dl></Reveal>
+          </div>
           <div className="mt-12 grid gap-8 md:grid-cols-2">
             {PLACES.map((p, i) => (
               <Reveal key={p.n} delay={i * 150}>
-                <article className="group overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-xl">
-                  <Photo src={p.photo} alt={`${p.n}, ${p.s}`} className="aspect-[8/5] transition-transform duration-700 group-hover:scale-[1.03]">{p.scene}</Photo>
-                  <div className="p-6"><h3 className="font-display text-3xl font-semibold">{p.n}</h3><p className="text-lg font-semibold text-terracotta">{p.s}</p><p className="mt-3 text-lg text-muted"><span className="font-semibold text-ink">Languages heard: </span>{p.lang}</p></div>
+                <article className="group overflow-hidden rounded-2xl border border-line bg-surface shadow-md transition-shadow hover:shadow-xl">
+                  <div className="relative">
+                    <Photo src={p.photo} alt={`${p.n}, ${p.s}`} className="aspect-[8/5] transition-transform duration-700 group-hover:scale-[1.03]">{p.scene}</Photo>
+                    <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-sm font-semibold shadow">{p.tag}</span>
+                  </div>
+                  <div className="p-6">
+                    <h3 className="font-display text-3xl font-semibold">{p.n}</h3><p className="text-lg font-semibold text-terracotta">{p.s}</p>
+                    <dl className="mt-5 grid grid-cols-2 gap-3">{[['Demo farmers', '10'], ['Field nodes', '2, simulated'], ['Cooperative', p.coop], ['Crops', 'Sorghum, groundnut']].map(([k, v]) => <div key={k} className="rounded-xl bg-ground p-3"><dt className="text-sm text-muted">{k}</dt><dd className="mt-0.5 text-base font-semibold leading-snug">{v}</dd></div>)}</dl>
+                    <p className="mt-4 text-lg text-muted"><span className="font-semibold text-ink">Languages heard: </span>{p.lang}</p>
+                  </div>
                 </article>
               </Reveal>
             ))}
           </div>
+          <Reveal className="mt-8"><SeasonBar /></Reveal>
         </Section>
 
         <Section id="field" className="bg-surface">
@@ -413,6 +489,18 @@ export default function Landing() {
           <p className="mt-10 text-base text-muted">Aligned with UN Sustainable Development Goals 2, 8 and 9, African Union Agenda 2063 (Aspiration 1) and South Sudan’s Comprehensive Agriculture Master Plan.</p>
         </Section>
 
+        <section className="pb-4">
+          <div className="relative h-[22rem] overflow-hidden lg:h-[32rem]">
+            <Pic src="/images/women-rice.webp" alt="A long line of women farmers standing with their arms raised in front of a flooded rice field" className="h-full w-full object-cover object-[50%_40%]" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/55 to-transparent" />
+            <p className="absolute bottom-3 right-4 text-sm text-white">Photo: Peter Caton</p>
+          </div>
+          <div className="relative z-10 mx-auto -mt-20 max-w-7xl px-6 lg:px-10">
+            <Reveal><div className="max-w-xl rounded-2xl bg-white p-8 shadow-2xl lg:p-10"><h2 className="font-display text-[clamp(2rem,3.6vw,3.25rem)] font-bold leading-[1.08]">Smallholders are stronger together.</h2>
+              <p className="mt-4 text-lg leading-relaxed text-muted lg:text-xl">A cooperative sees every farm, every alert and every sack in one place, and speaks to buyers with one voice.</p></div></Reveal>
+          </div>
+        </section>
+
         <Section id="faq">
           <Reveal><Kicker>Questions</Kicker><H2>Quick answers</H2></Reveal>
           <div className="mt-10 grid items-start gap-4 lg:grid-cols-2 lg:gap-x-8">
@@ -425,8 +513,7 @@ export default function Landing() {
           </div>
         </Section>
 
-        <section className="bg-terracotta text-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-14 lg:px-10"><h2 className="font-display text-3xl font-bold text-white sm:text-4xl">Ready to see it work?</h2><Link to="/login" className="rounded-md bg-white px-8 py-4 text-lg font-semibold text-terracotta hover:bg-ground">Sign in to the prototype</Link></div></section>
-
+        <section className="bg-terracotta text-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-8 px-6 py-14 lg:px-10"><div><h2 className="font-display text-3xl font-bold text-white sm:text-4xl">Ready to see it work?</h2><Link to="/login" className="mt-6 inline-block rounded-md bg-white px-8 py-4 text-lg font-semibold text-terracotta hover:bg-ground">Sign in to the prototype</Link></div><figure className="hidden w-60 shrink-0 lg:block lg:-mt-28"><div className="aspect-[4/5] overflow-hidden rounded-2xl border-4 border-white shadow-2xl"><Pic src="/images/portrait-seedlings.webp" alt="A woman holding a bundle of rice seedlings beside a flooded field" className="h-full w-full object-cover object-[50%_20%]" /></div></figure></div></section>
       </main>
 
       <footer className="bg-night text-white">
