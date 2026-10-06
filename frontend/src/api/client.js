@@ -40,4 +40,8 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 export const api = {
   login: (email, password) => request('/api/v1/auth/login', { method: 'POST', body: { email, password }, auth: false }),
   me: () => request('/api/v1/auth/me'),
+  register: (full_name, email, password) => request('/api/v1/auth/register', { method: 'POST', body: { full_name, email, password }, auth: false }),
+  accessRequests: () => request('/api/v1/admin/access-requests'),
+  approveRequest: (id) => request(`/api/v1/admin/access-requests/${id}/approve`, { method: 'POST' }),
+  rejectRequest: (id) => request(`/api/v1/admin/access-requests/${id}`, { method: 'DELETE' }),
 }

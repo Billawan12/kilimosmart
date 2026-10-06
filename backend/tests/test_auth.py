@@ -40,7 +40,9 @@ def test_login_is_case_insensitive_on_email(client):
 def test_inactive_user_cannot_log_in(client, conn):
     conn.execute("UPDATE users SET is_active = 0 WHERE email = ?", (OPERATOR,))
     conn.commit()
-    assert login(client, OPERATOR).status_code == 401
+    ok = login(client, OPERATOR)
+    assert ok.status_code == 403 and "not active" in ok.json()["detail"]  # only said after the right password
+    assert login(client, OPERATOR, "wrong-password").status_code == 401  # a wrong password learns nothing
 
 
 @pytest.mark.parametrize("payload", [

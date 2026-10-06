@@ -22,6 +22,10 @@ LEFT JOIN cooperatives c ON c.cooperative_id = u.cooperative_id
 LEFT JOIN geographic_regions g ON g.region_id = c.region_id
 """
 
+class InactiveAccount(Exception):
+    """Correct password, but the account is waiting for approval or has been switched off."""
+
+
 # Checked when the email is unknown so response time does not reveal which emails exist.
 _DUMMY_HASH: str | None = None
 
@@ -42,8 +46,10 @@ def authenticate_user(conn: sqlite3.Connection, email: str, password: str) -> Us
     if row is None:
         verify_password(password, _dummy_hash())
         return None
-    if not verify_password(password, row["password_hash"]) or not row["is_active"]:
+    if not verify_password(password, row["password_hash"]):
         return None
+    if not row["is_active"]:
+        raise InactiveAccount
     return _to_user_out(row)
 
 

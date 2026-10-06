@@ -1,0 +1,35 @@
+import sqlite3
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+
+from app.database import get_db
+from app.schemas.user import PendingUserOut, UserOut
+from app.services.auth_service import require_role
+
+router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
+
+_PENDING = "role = 'BUYER' AND is_active = 0"
+
+
+@router.get("/access-requests", response_model=list[PendingUserOut])
+def list_requests(conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(require_role("ADMIN"))):
+    rows = conn.execute(f"SELECT user_id, full_name, email FROM users WHERE {_PENDING} ORDER BY user_id").fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.post("/access-requests/{user_id}/approve", response_model=PendingUserOut)
+def approve(user_id: int, conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(require_role("ADMIN"))):
+    cur = conn.execute(f"UPDATE users SET is_active = 1 WHERE user_id = ? AND {_PENDING}", (user_id,))
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No pending request with that id.")
+    conn.commit()
+    return dict(conn.execute("SELECT user_id, full_name, email FROM users WHERE user_id = ?", (user_id,)).fetchone())
+
+
+@router.delete("/access-requests/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def reject(user_id: int, conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(require_role("ADMIN"))):
+    cur = conn.execute(f"DELETE FROM users WHERE user_id = ? AND {_PENDING}", (user_id,))
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No pending request with that id.")
+    conn.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Field from '../components/Field'
 import { homeFor, useAuth } from '../context/AuthContext'
 
@@ -120,6 +120,8 @@ export default function Login() {
           <button type="submit" className="btn-primary w-full" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
+
+          <p className="text-center text-base text-muted">Buyer without an account? <Link to="/register" className="font-semibold text-river underline">Request access</Link></p>
 
           {import.meta.env.DEV && (
             <details className="rounded-md border border-line bg-surface p-3 text-sm">

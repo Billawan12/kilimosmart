@@ -1,5 +1,7 @@
 """Request and response shapes for authentication. password_hash is never exposed."""
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 class UserLogin(BaseModel):
@@ -24,3 +26,28 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserOut
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+
+
+class RegisterIn(BaseModel):
+    """Buyer access request. The role is never accepted from the client."""
+
+    model_config = ConfigDict(extra="forbid")
+    full_name: Name
+    email: str = Field(..., min_length=5, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=10, max_length=72)
+
+    @model_validator(mode="after")
+    def password_is_not_the_email(self) -> "RegisterIn":
+        local = self.email.split("@")[0].lower()
+        if self.password.lower() == self.email.lower() or (len(local) >= 4 and local in self.password.lower()):
+            raise ValueError("Password must not contain your email address.")
+        return self
+
+
+class PendingUserOut(BaseModel):
+    user_id: int
+    full_name: str
+    email: str
