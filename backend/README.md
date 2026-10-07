@@ -26,15 +26,32 @@ pytest
 
 ## Endpoints so far
 
-| Method | Path | Auth |
+Operators only ever see their own cooperative's records. Administrators see everything. Buyers see only the listings endpoints, in a smaller shape with no farmer data.
+
+| Method | Path | Who |
 |---|---|---|
-| GET | `/api/v1/health` | none |
-| POST | `/api/v1/auth/login` | none |
-| POST | `/api/v1/auth/register` | none (creates an inactive buyer) |
-| GET | `/api/v1/auth/me` | Bearer token |
-| GET | `/api/v1/admin/access-requests` | Admin |
-| POST | `/api/v1/admin/access-requests/{id}/approve` | Admin |
-| DELETE | `/api/v1/admin/access-requests/{id}` | Admin |
+| GET | `/api/v1/health` | anyone |
+| POST | `/api/v1/auth/login`, `/api/v1/auth/register` | anyone |
+| GET | `/api/v1/auth/me` | signed in |
+| GET, POST | `/api/v1/farmers` | operator, admin |
+| PATCH, DELETE | `/api/v1/farmers/{id}` | operator, admin |
+| GET, POST | `/api/v1/nodes` | operator, admin |
+| PATCH, DELETE | `/api/v1/nodes/{id}` | operator, admin |
+| POST | `/api/v1/nodes/{id}/rotate-key` | operator, admin |
+| GET | `/api/v1/nodes/{id}/readings` | operator, admin |
+| GET | `/api/v1/listings`, `/api/v1/listings/summary` | operator, admin, buyer |
+| POST, PATCH, DELETE | `/api/v1/listings`, `/api/v1/listings/{id}` | operator, admin |
+| GET | `/api/v1/rules`, `/api/v1/rules/templates` | operator, admin |
+| POST, PATCH | `/api/v1/rules`, `/api/v1/rules/{id}` | admin |
+| GET | `/api/v1/sms`, `/api/v1/overview` | operator, admin |
+| GET | `/api/v1/rejections` | admin |
+| GET | `/api/v1/crops`, `/api/v1/regions` | signed in |
+| GET | `/api/v1/cooperatives` | operator, admin |
+| GET, POST, DELETE | `/api/v1/admin/access-requests...` | admin |
+
+## Validation
+
+Every body is checked by a strict Pydantic model (unknown fields are refused). A failed check returns status 422 with one plain sentence per field, for example `{"fields": {"phone_number": "Use +211 followed by 9 digits, with no spaces."}}`, which the forms show next to the field. Conflicts (a duplicate phone number or device ID) return 409. Records are never deleted while other records depend on them.
 
 ## Accounts and registration
 

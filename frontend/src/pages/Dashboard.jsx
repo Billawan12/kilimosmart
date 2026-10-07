@@ -1,70 +1,51 @@
+import { api } from '../api/client'
 import DataTable from '../components/DataTable'
+import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
-import SampleNotice from '../components/SampleNotice'
 import StatusBadge from '../components/StatusBadge'
-import { listings, nodes, sms } from '../sampleData'
-
-const FARMERS_TOTAL = 20 // matches the seed data
+import { useAuth } from '../context/AuthContext'
+import { useLoad } from '../hooks/useLoad'
+import { when } from '../utils'
 
 export default function Dashboard() {
-  const activeNodes = nodes.filter((n) => n.status === 'ACTIVE').length
-  const available = listings.filter((l) => l.status === 'AVAILABLE').length
-  const stats = [
-    ['Farmers registered', FARMERS_TOTAL],
-    ['Field nodes active', `${activeNodes} of ${nodes.length}`],
-    ['SMS alerts in the last day', sms.filter((m) => m.at.startsWith('Today')).length],
-    ['Listings available', available],
+  const { user } = useAuth()
+  const { data: o, error } = useLoad(() => api.overview(), [])
+  const { data: nodes } = useLoad(() => api.nodes(), [])
+  const stats = o && [
+    ['Farmers', o.farmers],
+    ['Field nodes', `${o.nodes_active} of ${o.nodes_total} active`],
+    ['Alerts, last 24 hours', o.alerts_24h],
+    ['SMS sent, last 24 hours', o.sms_24h],
+    ['Listings available', o.listings_available],
+  ]
+  const nodeCols = [
+    { key: 'device_uid', label: 'Device', render: (r) => <span className="font-mono text-xs font-semibold">{r.device_uid}</span> },
+    { key: 'farmer_name', label: 'Farmer' },
+    { key: 'crop_name', label: 'Crop' },
+    { key: 'reading', label: 'Latest reading', render: (r) => (r.last_reading_at ? `${r.last_soil_moisture_percentage}% moisture, ${r.last_ambient_temperature_c} °C` : 'No readings yet') },
+    { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
+  ]
+  const smsCols = [
+    { key: 'created_at', label: 'When', render: (r) => when(r.created_at) },
+    { key: 'farmer_name', label: 'Farmer' },
+    { key: 'body', label: 'Message' },
+    { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
   ]
   return (
     <>
-      <PageHeader title="Overview">What needs attention in your cooperative today.</PageHeader>
-      <SampleNotice />
-
-      <dl className="panel grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
-        {stats.map(([label, value]) => (
-          <div key={label} className="border-b border-line px-5 py-4 sm:border-b-0">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="mt-1 text-2xl font-bold">{value}</dd>
-          </div>
+      <PageHeader title="Overview">
+        {user.role === 'ADMIN' ? 'What is happening across all cooperatives.' : `What is happening in ${user.cooperative_name || 'your cooperative'}.`}
+      </PageHeader>
+      <Notice>{error}</Notice>
+      <section aria-label="Key figures" className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {(stats || []).map(([label, value]) => (
+          <div key={label} className="panel p-4"><p className="text-sm font-semibold text-muted">{label}</p><p className="mt-1 font-display text-3xl font-bold">{value}</p></div>
         ))}
-      </dl>
-
-      <section className="mt-8" aria-labelledby="recent-alerts">
-        <h2 id="recent-alerts" className="mb-3 text-lg font-bold">Recent alerts</h2>
-        <DataTable
-          caption="Most recent SMS alerts"
-          rows={sms.slice(0, 3)}
-          columns={[
-            { key: 'at', label: 'When' },
-            { key: 'to', label: 'Farmer phone' },
-            { key: 'body', label: 'Message' },
-            { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-          ]}
-        />
       </section>
-
-      <section className="mt-8" aria-labelledby="node-status">
-        <h2 id="node-status" className="mb-3 text-lg font-bold">Field node status</h2>
-        <DataTable
-          caption="Latest simulated reading for each field node"
-          rows={nodes}
-          columns={[
-            { key: 'uid', label: 'Node' },
-            { key: 'crop', label: 'Crop' },
-            {
-              key: 'moisture', label: 'Soil moisture', align: 'right',
-              render: (r) => (
-                <>
-                  {r.moisture} %
-                  {r.crop === 'Sorghum' && r.moisture < 20 && <span className="ml-2 text-xs font-semibold text-critical">Below alert level</span>}
-                </>
-              ),
-            },
-            { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-            { key: 'seen', label: 'Last reading' },
-          ]}
-        />
-      </section>
+      <h2 className="mb-3 text-lg font-semibold">Field nodes</h2>
+      <div className="mb-8"><DataTable caption="Field node status" columns={nodeCols} rows={nodes || []} rowKey={(r) => r.node_id} empty="No field nodes registered yet." /></div>
+      <h2 className="mb-3 text-lg font-semibold">Recent alerts</h2>
+      <DataTable caption="Most recent SMS alerts" columns={smsCols} rows={o?.recent_sms || []} rowKey={(r) => r.sms_id} empty="No alerts have been sent yet." />
     </>
   )
 }

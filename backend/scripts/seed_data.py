@@ -62,6 +62,16 @@ NODES = [
 ]
 
 
+# (county, crop_code, volume_kg, asking price SSP per kg, status): demonstration listings
+LISTINGS = [
+    ("Juba", "SORGHUM", 4200, 850, "AVAILABLE"),
+    ("Juba", "GROUNDNUT", 1300, 2100, "AVAILABLE"),
+    ("Bor", "SORGHUM", 5600, 780, "AVAILABLE"),
+    ("Bor", "GROUNDNUT", 900, 2050, "RESERVED"),
+    ("Bor", "SORGHUM", 2000, 800, "SOLD"),
+]
+
+
 def farmer_rows(county: str) -> list[tuple[str, str]]:
     """Ten synthetic farmers per county with unique, clearly fake phone numbers."""
     base = 1 if county == "Juba" else 101
@@ -140,10 +150,17 @@ def seed(conn: sqlite3.Connection) -> dict[str, int]:
             (uid, hash_node_key(key), farmer["farmer_id"], crop_id[crop]),
         )
 
+    if cur.execute("SELECT COUNT(*) FROM market_listings").fetchone()[0] == 0:
+        for county, crop, kg, price, status in LISTINGS:
+            cur.execute(
+                "INSERT INTO market_listings(cooperative_id, crop_id, volume_kg, asking_price_ssp_per_kg, status, created_by_user_id) VALUES (?, ?, ?, ?, ?, ?)",
+                (coop_id[county], crop_id[crop], kg, price, status, operator_id[county]),
+            )
+
     conn.commit()
     tables = [
         "geographic_regions", "cooperatives", "crops", "users", "farmers",
-        "sensor_nodes", "alert_templates", "alert_rules",
+        "sensor_nodes", "alert_templates", "alert_rules", "market_listings",
     ]
     return {t: cur.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] for t in tables}
 

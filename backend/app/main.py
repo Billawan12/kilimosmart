@@ -3,7 +3,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routers import admin, auth
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.errors import FieldError, friendly
+from app.routers import admin, auth, farmers, listings, monitoring, nodes, reference, rules
 
 
 def create_app() -> FastAPI:
@@ -23,8 +28,21 @@ def create_app() -> FastAPI:
     def health() -> dict:
         return {"status": "ok"}
 
-    app.include_router(auth.router)
-    app.include_router(admin.router)
+    @app.exception_handler(RequestValidationError)
+    async def on_validation_error(request: Request, exc: RequestValidationError):
+        fields: dict[str, str] = {}
+        for err in exc.errors():
+            loc = [str(x) for x in err.get("loc", ()) if x not in ("body", "query", "path")]
+            fields.setdefault(loc[-1] if loc else "_form", friendly(err))
+        return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": fields})
+
+    @app.exception_handler(FieldError)
+    async def on_field_error(request: Request, exc: FieldError):
+        return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": {exc.field: exc.message}})
+
+    for r in (auth.router, admin.router, farmers.router, nodes.router, listings.router, rules.router,
+              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router):
+        app.include_router(r)
     return app
 
 

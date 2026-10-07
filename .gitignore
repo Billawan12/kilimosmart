@@ -8,3 +8,7 @@ __pycache__/
 node_modules/
 dist/
 sms_log.txt
+
+# SQLite write-ahead log files
+*.db-wal
+*.db-shm

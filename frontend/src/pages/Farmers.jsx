@@ -1,71 +1,117 @@
 import { useState } from 'react'
+import { api } from '../api/client'
 import DataTable from '../components/DataTable'
 import Field from '../components/Field'
+import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
-import SampleNotice from '../components/SampleNotice'
 import { useAuth } from '../context/AuthContext'
-import { farmers as initial } from '../sampleData'
+import { useDebounced, useLoad } from '../hooks/useLoad'
+import { apiErrors, PHONE } from '../utils'
 
-const PHONE_PATTERN = /^\+211\d{9}$/
+const LANG = { en: 'English', jba: 'Juba Arabic' }
+const BLANK = { full_name: '', phone_number: '+211', preferred_language: 'en', cooperative_id: '' }
 
 export default function Farmers() {
   const { user } = useAuth()
-  const [rows, setRows] = useState(initial)
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  const admin = user.role === 'ADMIN'
+  const [term, setTerm] = useState('')
+  const search = useDebounced(term)
+  const { data: rows, error, loading, reload } = useLoad(() => api.farmers({ search }), [search])
+  const { data: coops } = useLoad(() => (admin ? api.cooperatives() : Promise.resolve([])), [admin])
+  const [form, setForm] = useState(null)
   const [errors, setErrors] = useState({})
-  const [saved, setSaved] = useState('')
+  const [formError, setFormError] = useState('')
+  const [pageError, setPageError] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  function validate() {
-    const next = {}
-    const n = name.trim()
-    if (!n) next.name = 'Enter the farmer’s full name.'
-    else if (n.length < 2 || n.length > 100) next.name = 'Use between 2 and 100 characters.'
-    if (!phone.trim()) next.phone = 'Enter a phone number.'
-    else if (!PHONE_PATTERN.test(phone.trim())) next.phone = 'Use +211 followed by 9 digits, with no spaces.'
-    else if (rows.some((r) => r.phone === phone.trim())) next.phone = 'A farmer with this phone number is already registered.'
-    setErrors(next)
-    return Object.keys(next).length === 0
+  const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setNote(''); setPageError('') }
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  function check() {
+    const e = {}, name = form.full_name.trim()
+    if (!name) e.full_name = 'Enter the farmer’s full name.'
+    else if (name.length < 2 || name.length > 100) e.full_name = 'Use between 2 and 100 characters.'
+    if (!PHONE.test(form.phone_number.trim())) e.phone_number = 'Use +211 followed by 9 digits, with no spaces.'
+    if (admin && !form.farmer_id && !form.cooperative_id) e.cooperative_id = 'Choose a cooperative.'
+    return e
   }
 
-  function onSubmit(e) {
-    e.preventDefault()
-    setSaved('')
-    if (!validate()) return
-    setRows([...rows, { id: Date.now(), name: name.trim(), phone: phone.trim(), county: user.county_name || 'Juba', node: null }])
-    setSaved(`${name.trim()} added to this preview.`)
-    setName(''); setPhone(''); setErrors({})
+  async function save(ev) {
+    ev.preventDefault()
+    const e = check()
+    setErrors(e); setFormError('')
+    if (Object.keys(e).length) return
+    setBusy(true)
+    try {
+      const body = { full_name: form.full_name.trim(), phone_number: form.phone_number.trim(), preferred_language: form.preferred_language }
+      if (form.farmer_id) await api.updateFarmer(form.farmer_id, body)
+      else await api.createFarmer({ ...body, ...(admin ? { cooperative_id: Number(form.cooperative_id) } : {}) })
+      setNote(form.farmer_id ? 'Farmer updated.' : 'Farmer registered.')
+      setForm(null); reload()
+    } catch (err) {
+      const r = apiErrors(err)
+      setErrors(r.fields); setFormError(r.message)
+    }
+    setBusy(false)
   }
+
+  async function remove(row) {
+    if (!window.confirm(`Delete ${row.full_name}? This cannot be undone.`)) return
+    setNote(''); setPageError('')
+    try { await api.deleteFarmer(row.farmer_id); setNote(`${row.full_name} deleted.`); reload() } catch (err) { setPageError(err.message) }
+  }
+
+  const columns = [
+    { key: 'full_name', label: 'Name', render: (r) => <span className="font-semibold">{r.full_name}</span> },
+    { key: 'phone_number', label: 'Phone' },
+    { key: 'preferred_language', label: 'Language', render: (r) => LANG[r.preferred_language] || r.preferred_language },
+    { key: 'county_name', label: 'County' },
+    ...(admin ? [{ key: 'cooperative_name', label: 'Cooperative' }] : []),
+    { key: 'node_count', label: 'Nodes', align: 'right' },
+    { key: 'actions', label: 'Actions', render: (r) => (
+      <div className="flex gap-2">
+        <button type="button" className="btn-quiet px-3 py-1" onClick={() => open({ farmer_id: r.farmer_id, full_name: r.full_name, phone_number: r.phone_number, preferred_language: r.preferred_language })}>Edit<span className="sr-only"> {r.full_name}</span></button>
+        <button type="button" className="btn-quiet px-3 py-1 text-critical" onClick={() => remove(r)}>Delete<span className="sr-only"> {r.full_name}</span></button>
+      </div>) },
+  ]
 
   return (
     <>
-      <PageHeader title="Farmers" actions={<button type="button" className="btn-primary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close form' : 'Register farmer'}</button>}>
-        Farmers receive alerts by SMS only. They do not sign in.
+      <PageHeader title="Farmers" actions={<button type="button" className="btn-primary" onClick={() => open()}>Register farmer</button>}>
+        Farmers in your cooperative. They receive alerts by SMS and never sign in.
       </PageHeader>
-      <SampleNotice />
+      <Notice kind="ok">{note}</Notice>
+      <Notice>{pageError || error}</Notice>
 
-      {open && (
-        <form onSubmit={onSubmit} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Full name" name="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} autoComplete="off" />
-          <Field label="Phone number" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} error={errors.phone} hint="Example: +211900000123" inputMode="tel" autoComplete="off" />
-          <div className="flex items-center gap-4 sm:col-span-2">
-            <button type="submit" className="btn-primary">Save farmer</button>
-            {saved && <p role="status" className="text-sm font-semibold text-ok">{saved}</p>}
+      {form && (
+        <form onSubmit={save} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-2" aria-label={form.farmer_id ? 'Edit farmer' : 'Register farmer'}>
+          <h2 className="text-lg font-semibold sm:col-span-2">{form.farmer_id ? 'Edit farmer' : 'Register a farmer'}</h2>
+          {formError && <div className="sm:col-span-2"><Notice>{formError}</Notice></div>}
+          <Field label="Full name" name="full_name" value={form.full_name} onChange={set('full_name')} error={errors.full_name} autoComplete="off" />
+          <Field label="Phone number" name="phone_number" value={form.phone_number} onChange={set('phone_number')} error={errors.phone_number} hint="Format: +211 followed by 9 digits." inputMode="tel" autoComplete="off" />
+          <Field label="Message language" error={errors.preferred_language}>
+            {(p) => <select {...p} value={form.preferred_language} onChange={set('preferred_language')}>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+          </Field>
+          {admin && !form.farmer_id && (
+            <Field label="Cooperative" error={errors.cooperative_id}>
+              {(p) => <select {...p} value={form.cooperative_id} onChange={set('cooperative_id')}><option value="">Choose…</option>{(coops || []).map((c) => <option key={c.cooperative_id} value={c.cooperative_id}>{c.name}</option>)}</select>}
+            </Field>
+          )}
+          <div className="flex gap-3 sm:col-span-2">
+            <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : form.farmer_id ? 'Save changes' : 'Register farmer'}</button>
+            <button type="button" className="btn-quiet" onClick={() => setForm(null)}>Cancel</button>
           </div>
         </form>
       )}
 
-      <DataTable
-        caption="Registered farmers"
-        rows={rows}
-        columns={[
-          { key: 'name', label: 'Name' },
-          { key: 'phone', label: 'Phone' },
-          { key: 'county', label: 'County' },
-          { key: 'node', label: 'Field node', render: (r) => r.node || <span className="text-muted">No node yet</span> },
-        ]}
-      />
+      <div className="mb-4 max-w-sm">
+        <Field label="Search by name or phone" type="search" value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" />
+      </div>
+      {loading && !rows ? <p className="text-muted">Loading…</p> : (
+        <DataTable caption="Registered farmers" columns={columns} rows={rows || []} rowKey={(r) => r.farmer_id}
+          empty={search ? 'No farmers match your search.' : 'No farmers registered yet.'} />
+      )}
     </>
   )
 }

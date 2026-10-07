@@ -51,11 +51,11 @@ Open http://localhost:5173. Demo accounts are listed on the sign-in page in deve
 
 | Weeks | Focus | State |
 |---|---|---|
-| 1-2 | Chapter 1, schema, repo, interface shell, landing page | In progress |
-| 3-4 | Validation, farmer, node and listing CRUD | Not started |
-| 5-6 | Vertical slice: simulator to SMS log | Not started |
+| 1-2 | Chapter 1, schema, repo, interface shell, landing page, sign-in, buyer registration | Done |
+| 3-4 | Validation, farmer, node, listing and rule management, live pages, per-cooperative access | Done |
+| 5-6 | Vertical slice: simulator, telemetry ingest, rule engine, SMS | Not started |
 
-The interface pages currently show clearly labelled sample data. Live data connects in Weeks 3 and 4.
+Every page now reads and writes real records through the API. The SMS log and the latest-reading columns stay empty until the telemetry ingest and rule engine exist (Weeks 5-6).
 
 ## Honest limits
 

@@ -38,3 +38,13 @@ def client(conn):
 
 def login(client, email, password=PASSWORD):
     return client.post("/api/v1/auth/login", json={"email": email, "password": password})
+
+
+JUBA = "operator.juba@kilimosmart.example"
+BOR = "operator.bor@kilimosmart.example"
+BUYER = "buyer1@kilimosmart.example"
+ADMIN = "admin@kilimosmart.example"
+
+
+def auth(client, email):
+    return {"Authorization": f"Bearer {login(client, email).json()['access_token']}"}

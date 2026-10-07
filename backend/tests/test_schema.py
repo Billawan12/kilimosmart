@@ -118,3 +118,34 @@ def test_init_schema_can_run_twice(db_path):
     init_schema(c)
     init_schema(c)
     c.close()
+
+
+def test_a_request_connection_survives_being_closed_on_another_thread(db_path):
+    """Regression: FastAPI may open and close a request's connection on different threads."""
+    import threading
+
+    from app.database import connect
+
+    conn = connect(db_path, per_request=True)
+    errors = []
+
+    def use_and_close():
+        try:
+            conn.execute("SELECT 1").fetchone()
+            conn.close()
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    t = threading.Thread(target=use_and_close)
+    t.start()
+    t.join()
+    assert errors == []
+
+
+def test_busy_timeout_and_foreign_keys_are_on(db_path):
+    from app.database import connect
+
+    conn = connect(db_path, per_request=True)
+    assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+    conn.close()

@@ -2,7 +2,7 @@
  * columns: [{ key, label, align?: 'right', render?: (row) => node }]
  * The caption is read by screen readers and hidden on screen (the page heading already says it).
  */
-export default function DataTable({ caption, columns, rows, empty = 'Nothing here yet.', footer }) {
+export default function DataTable({ caption, columns, rows, empty = 'Nothing here yet.', footer, rowKey }) {
   return (
     <div className="panel overflow-x-auto">
       <table className="w-full min-w-[34rem] text-left text-sm">
@@ -21,7 +21,7 @@ export default function DataTable({ caption, columns, rows, empty = 'Nothing her
             <tr><td colSpan={columns.length} className="px-4 py-8 text-center text-muted">{empty}</td></tr>
           )}
           {rows.map((row, i) => (
-            <tr key={row.id ?? row.uid ?? i} className="align-top">
+            <tr key={rowKey ? rowKey(row) : row.id ?? row.uid ?? i} className="align-top">
               {columns.map((c) => (
                 <td key={c.key} className={`px-4 py-3 ${c.align === 'right' ? 'text-right' : ''}`}>
                   {c.render ? c.render(row) : row[c.key]}

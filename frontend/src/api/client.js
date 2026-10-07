@@ -13,10 +13,18 @@ export function setToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, fields = {}) {
     super(message)
     this.status = status
+    this.fields = fields // per-field messages from a 422, e.g. { phone_number: 'Use +211 ...' }
   }
+}
+
+const qs = (params = {}) => {
+  const u = new URLSearchParams()
+  Object.entries(params).forEach(([k, v]) => v !== undefined && v !== null && v !== '' && u.set(k, v))
+  const s = u.toString()
+  return s ? `?${s}` : ''
 }
 
 async function request(path, { method = 'GET', body, auth = true } = {}) {
@@ -32,10 +40,12 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     const detail = typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Try again.'
-    throw new ApiError(res.status, res.status === 422 ? 'Check the details you entered and try again.' : detail)
+    throw new ApiError(res.status, detail, data?.fields || {})
   }
   return data
 }
+
+const j = (method, body) => ({ method, body })
 
 export const api = {
   login: (email, password) => request('/api/v1/auth/login', { method: 'POST', body: { email, password }, auth: false }),
@@ -44,4 +54,33 @@ export const api = {
   accessRequests: () => request('/api/v1/admin/access-requests'),
   approveRequest: (id) => request(`/api/v1/admin/access-requests/${id}/approve`, { method: 'POST' }),
   rejectRequest: (id) => request(`/api/v1/admin/access-requests/${id}`, { method: 'DELETE' }),
+
+  overview: () => request('/api/v1/overview'),
+  crops: () => request('/api/v1/crops'),
+  regions: () => request('/api/v1/regions'),
+  cooperatives: () => request('/api/v1/cooperatives'),
+
+  farmers: (p) => request(`/api/v1/farmers${qs(p)}`),
+  createFarmer: (b) => request('/api/v1/farmers', j('POST', b)),
+  updateFarmer: (id, b) => request(`/api/v1/farmers/${id}`, j('PATCH', b)),
+  deleteFarmer: (id) => request(`/api/v1/farmers/${id}`, j('DELETE')),
+
+  nodes: (p) => request(`/api/v1/nodes${qs(p)}`),
+  createNode: (b) => request('/api/v1/nodes', j('POST', b)),
+  updateNode: (id, b) => request(`/api/v1/nodes/${id}`, j('PATCH', b)),
+  rotateNodeKey: (id) => request(`/api/v1/nodes/${id}/rotate-key`, j('POST')),
+  deleteNode: (id) => request(`/api/v1/nodes/${id}`, j('DELETE')),
+
+  listings: (p) => request(`/api/v1/listings${qs(p)}`),
+  listingSummary: (p) => request(`/api/v1/listings/summary${qs(p)}`),
+  createListing: (b) => request('/api/v1/listings', j('POST', b)),
+  updateListing: (id, b) => request(`/api/v1/listings/${id}`, j('PATCH', b)),
+  deleteListing: (id) => request(`/api/v1/listings/${id}`, j('DELETE')),
+
+  rules: () => request('/api/v1/rules'),
+  templates: () => request('/api/v1/rules/templates'),
+  createRule: (b) => request('/api/v1/rules', j('POST', b)),
+  updateRule: (id, b) => request(`/api/v1/rules/${id}`, j('PATCH', b)),
+
+  sms: (p) => request(`/api/v1/sms${qs(p)}`),
 }

@@ -1,56 +1,59 @@
 import { useState } from 'react'
+import { api } from '../api/client'
 import DataTable from '../components/DataTable'
+import Field from '../components/Field'
+import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
-import SampleNotice from '../components/SampleNotice'
 import StatusBadge from '../components/StatusBadge'
-import { formatKg, listings } from '../sampleData'
+import { useLoad } from '../hooks/useLoad'
+import { kg, ssp } from '../utils'
 
 export default function Inventory() {
   const [county, setCounty] = useState('')
   const [crop, setCrop] = useState('')
-  const rows = listings.filter((l) => (!county || l.county === county) && (!crop || l.crop === crop))
-  const availableKg = rows.filter((l) => l.status === 'AVAILABLE').reduce((sum, l) => sum + l.volumeKg, 0)
+  const p = { county_name: county, crop_code: crop }
+  const { data: rows, error, loading } = useLoad(() => api.listings(p), [county, crop])
+  const { data: summary } = useLoad(() => api.listingSummary(p), [county, crop])
+  const { data: regions } = useLoad(() => api.regions(), [])
+  const { data: crops } = useLoad(() => api.crops(), [])
+
+  const columns = [
+    { key: 'crop_name', label: 'Crop', render: (r) => <span className="font-semibold">{r.crop_name}</span> },
+    { key: 'county_name', label: 'County', render: (r) => `${r.county_name}, ${r.state_name}` },
+    { key: 'cooperative_name', label: 'Cooperative' },
+    { key: 'volume_kg', label: 'Volume', align: 'right', render: (r) => kg(r.volume_kg) },
+    { key: 'asking_price_ssp_per_kg', label: 'Price per kg', align: 'right', render: (r) => ssp(r.asking_price_ssp_per_kg) },
+    { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
+  ]
 
   return (
     <>
-      <PageHeader title="Inventory">Pooled harvest offered by cooperatives. Filter by county and crop.</PageHeader>
-      <SampleNotice />
+      <PageHeader title="Inventory">
+        Crops that cooperatives offer for sale. Prices are in South Sudanese pounds per kilogram. Farmers’ phone numbers are never shown.
+      </PageHeader>
+      <Notice>{error}</Notice>
 
-      <div className="mb-4 flex flex-wrap items-end gap-4">
-        <div>
-          <label htmlFor="county" className="mb-1 block text-sm font-semibold">County</label>
-          <select id="county" className="input" value={county} onChange={(e) => setCounty(e.target.value)}>
-            <option value="">All counties</option>
-            <option>Juba</option>
-            <option>Bor</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="crop" className="mb-1 block text-sm font-semibold">Crop</label>
-          <select id="crop" className="input" value={crop} onChange={(e) => setCrop(e.target.value)}>
-            <option value="">All crops</option>
-            <option>Sorghum</option>
-            <option>Groundnut</option>
-          </select>
-        </div>
-        <p className="pb-2 text-sm text-muted" aria-live="polite">
-          {formatKg(availableKg)} kg available in this view
-        </p>
+      <div className="mb-6 grid max-w-xl gap-4 sm:grid-cols-2">
+        <Field label="County">
+          {(f) => <select {...f} value={county} onChange={(e) => setCounty(e.target.value)}><option value="">All counties</option>{(regions || []).map((r) => <option key={r.county_name} value={r.county_name}>{r.county_name}</option>)}</select>}
+        </Field>
+        <Field label="Crop">
+          {(f) => <select {...f} value={crop} onChange={(e) => setCrop(e.target.value)}><option value="">All crops</option>{(crops || []).map((c) => <option key={c.crop_code} value={c.crop_code}>{c.crop_name}</option>)}</select>}
+        </Field>
       </div>
 
-      <DataTable
-        caption="Cooperative listings by county and crop"
-        rows={rows}
-        empty="No listings match these filters. Choose another county or crop."
-        columns={[
-          { key: 'cooperative', label: 'Cooperative' },
-          { key: 'county', label: 'County' },
-          { key: 'crop', label: 'Crop' },
-          { key: 'volumeKg', label: 'Volume (kg)', align: 'right', render: (r) => formatKg(r.volumeKg) },
-          { key: 'price', label: 'Price (SSP per kg)', align: 'right', render: (r) => formatKg(r.price) },
-          { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-        ]}
-      />
+      <section aria-label="Available volume" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {(summary || []).map((s) => (
+          <div key={`${s.county_name}-${s.crop_code}`} className="panel p-4">
+            <p className="text-sm font-semibold text-muted">{s.county_name} · {s.crop_name}</p>
+            <p className="mt-1 font-display text-3xl font-bold">{kg(s.total_volume_kg)}</p>
+            <p className="mt-1 text-sm text-muted">{s.listing_count} {s.listing_count === 1 ? 'listing' : 'listings'} · average {ssp(s.average_price_ssp_per_kg)} per kg</p>
+          </div>
+        ))}
+        {summary && summary.length === 0 && <p className="text-muted">Nothing is available for this choice right now.</p>}
+      </section>
+
+      {loading && !rows ? <p className="text-muted">Loading…</p> : <DataTable caption="Listings available to buyers" columns={columns} rows={rows || []} rowKey={(r) => r.listing_id} empty="No listings match your choice." />}
     </>
   )
 }

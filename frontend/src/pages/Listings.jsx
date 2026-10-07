@@ -1,86 +1,130 @@
 import { useState } from 'react'
+import { api } from '../api/client'
 import DataTable from '../components/DataTable'
 import Field from '../components/Field'
+import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
-import SampleNotice from '../components/SampleNotice'
-import StatusBadge from '../components/StatusBadge'
 import { useAuth } from '../context/AuthContext'
-import { formatKg, listings as initial } from '../sampleData'
+import { useLoad } from '../hooks/useLoad'
+import { apiErrors, kg, ssp, when } from '../utils'
+
+const STATUSES = ['AVAILABLE', 'RESERVED', 'SOLD', 'WITHDRAWN']
+const BLANK = { crop_code: '', volume_kg: '', asking_price_ssp_per_kg: '', farmer_id: '', cooperative_id: '' }
 
 export default function Listings() {
   const { user } = useAuth()
-  // An operator sees only their own cooperative's listings.
-  const [rows, setRows] = useState(initial)
-  const mine = rows.filter((l) => !user.county_name || l.county === user.county_name)
-  const [open, setOpen] = useState(false)
-  const [form, setForm] = useState({ crop: '', volume: '', price: '' })
+  const admin = user.role === 'ADMIN'
+  const { data: rows, error, loading, reload } = useLoad(() => api.listings(), [])
+  const { data: crops } = useLoad(() => api.crops(), [])
+  const { data: farmers } = useLoad(() => api.farmers({ limit: 200 }), [])
+  const { data: coops } = useLoad(() => (admin ? api.cooperatives() : Promise.resolve([])), [admin])
+  const [form, setForm] = useState(null)
   const [errors, setErrors] = useState({})
-  const [saved, setSaved] = useState('')
+  const [formError, setFormError] = useState('')
+  const [pageError, setPageError] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setNote(''); setPageError('') }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const editing = form && form.listing_id
+  const farmerChoices = (farmers || []).filter((f) => !admin || !form?.cooperative_id || f.cooperative_id === Number(form.cooperative_id))
 
-  function validate() {
-    const next = {}
-    if (!form.crop) next.crop = 'Choose a crop.'
-    const volume = Number(form.volume)
-    if (form.volume === '') next.volume = 'Enter the volume in kilograms.'
-    else if (!(volume > 0)) next.volume = 'Volume must be more than 0 kg.'
-    else if (volume > 1000000) next.volume = 'Volume cannot be more than 1,000,000 kg.'
-    const price = Number(form.price)
-    if (form.price === '') next.price = 'Enter the asking price per kilogram.'
-    else if (!(price >= 0)) next.price = 'Price cannot be negative.'
-    setErrors(next)
-    return Object.keys(next).length === 0
+  function check() {
+    const e = {}, v = Number(form.volume_kg), p = Number(form.asking_price_ssp_per_kg)
+    if (!editing && !form.crop_code) e.crop_code = 'Choose a crop.'
+    if (form.volume_kg === '' || Number.isNaN(v)) e.volume_kg = 'Enter the volume in kilograms.'
+    else if (v <= 0) e.volume_kg = 'Volume must be more than 0.'
+    else if (v > 1000000) e.volume_kg = 'Volume must be 1,000,000 kg or less.'
+    if (form.asking_price_ssp_per_kg === '' || Number.isNaN(p)) e.asking_price_ssp_per_kg = 'Enter the asking price per kilogram.'
+    else if (p < 0) e.asking_price_ssp_per_kg = 'Price cannot be negative.'
+    else if (p > 10000000) e.asking_price_ssp_per_kg = 'That price looks too high. Check for a typing error.'
+    if (admin && !editing && !form.cooperative_id) e.cooperative_id = 'Choose a cooperative.'
+    return e
   }
 
-  function onSubmit(e) {
-    e.preventDefault()
-    setSaved('')
-    if (!validate()) return
-    setRows([...rows, {
-      id: Date.now(), cooperative: user.cooperative_name || 'Your cooperative', county: user.county_name || 'Juba',
-      crop: form.crop, volumeKg: Number(form.volume), price: Number(form.price), status: 'AVAILABLE',
-    }])
-    setSaved('Listing added to this preview.')
-    setForm({ crop: '', volume: '', price: '' }); setErrors({})
+  async function save(ev) {
+    ev.preventDefault()
+    const e = check()
+    setErrors(e); setFormError('')
+    if (Object.keys(e).length) return
+    setBusy(true)
+    try {
+      const body = { volume_kg: Number(form.volume_kg), asking_price_ssp_per_kg: Number(form.asking_price_ssp_per_kg) }
+      if (editing) await api.updateListing(form.listing_id, body)
+      else await api.createListing({ ...body, crop_code: form.crop_code, ...(form.farmer_id ? { farmer_id: Number(form.farmer_id) } : {}), ...(admin ? { cooperative_id: Number(form.cooperative_id) } : {}) })
+      setNote(editing ? 'Listing updated.' : 'Listing posted.')
+      setForm(null); reload()
+    } catch (err) {
+      const r = apiErrors(err)
+      setErrors(r.fields); setFormError(r.message)
+    }
+    setBusy(false)
   }
+
+  async function act(fn, success) {
+    setNote(''); setPageError('')
+    try { await fn(); setNote(success); reload() } catch (err) { setPageError(err.message); reload() }
+  }
+
+  const available = (rows || []).filter((r) => r.status === 'AVAILABLE')
+  const columns = [
+    { key: 'crop_name', label: 'Crop', render: (r) => <span className="font-semibold">{r.crop_name}</span> },
+    { key: 'county_name', label: 'County' },
+    { key: 'farmer_name', label: 'Farmer', render: (r) => r.farmer_name || <span className="text-muted">Whole cooperative</span> },
+    { key: 'volume_kg', label: 'Volume', align: 'right', render: (r) => kg(r.volume_kg) },
+    { key: 'asking_price_ssp_per_kg', label: 'Price per kg', align: 'right', render: (r) => ssp(r.asking_price_ssp_per_kg) },
+    { key: 'status', label: 'Status', render: (r) => (
+      <select aria-label={`Status of ${r.crop_name} listing in ${r.county_name}`} className="input w-auto py-1" value={r.status} disabled={r.status === 'SOLD'}
+        onChange={(e) => act(() => api.updateListing(r.listing_id, { status: e.target.value }), 'Status updated.')}>
+        {STATUSES.map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
+      </select>) },
+    { key: 'created_at', label: 'Posted', render: (r) => when(r.created_at) },
+    { key: 'actions', label: 'Actions', render: (r) => (
+      <div className="flex gap-2">
+        <button type="button" className="btn-quiet px-3 py-1" disabled={r.status === 'SOLD'} onClick={() => open({ listing_id: r.listing_id, crop_code: r.crop_code, volume_kg: String(r.volume_kg), asking_price_ssp_per_kg: String(r.asking_price_ssp_per_kg) })}>Edit<span className="sr-only"> {r.crop_name} listing in {r.county_name}</span></button>
+        <button type="button" className="btn-quiet px-3 py-1 text-critical" onClick={() => window.confirm('Delete this listing?') && act(() => api.deleteListing(r.listing_id), 'Listing deleted.')}>Delete<span className="sr-only"> {r.crop_name} listing in {r.county_name}</span></button>
+      </div>) },
+  ]
 
   return (
     <>
-      <PageHeader title="Listings" actions={<button type="button" className="btn-primary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close form' : 'Create listing'}</button>}>
-        Post your cooperative’s pooled harvest. Buyers see volume by county and crop, never farmers’ phone numbers.
+      <PageHeader title="Listings" actions={<button type="button" className="btn-primary" onClick={() => open()}>Post listing</button>}>
+        Crops your cooperative offers to buyers. Buyers see crop, volume, price and county, never farmers’ phone numbers.
       </PageHeader>
-      <SampleNotice />
+      <Notice kind="ok">{note}</Notice>
+      <Notice>{pageError || error}</Notice>
 
-      {open && (
-        <form onSubmit={onSubmit} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-3">
-          <Field label="Crop" error={errors.crop}>
-            {(props) => (
-              <select {...props} value={form.crop} onChange={set('crop')}>
-                <option value="">Choose a crop</option>
-                <option>Sorghum</option>
-                <option>Groundnut</option>
-              </select>
-            )}
+      {form && (
+        <form onSubmit={save} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-2" aria-label={editing ? 'Edit listing' : 'Post listing'}>
+          <h2 className="text-lg font-semibold sm:col-span-2">{editing ? 'Edit listing' : 'Post a listing'}</h2>
+          {formError && <div className="sm:col-span-2"><Notice>{formError}</Notice></div>}
+          <Field label="Crop" error={errors.crop_code}>
+            {(p) => <select {...p} value={form.crop_code} onChange={set('crop_code')} disabled={editing}><option value="">Choose…</option>{(crops || []).map((c) => <option key={c.crop_code} value={c.crop_code}>{c.crop_name}</option>)}</select>}
           </Field>
-          <Field label="Volume (kg)" type="number" min="0" step="any" inputMode="decimal" value={form.volume} onChange={set('volume')} error={errors.volume} />
-          <Field label="Asking price (SSP per kg)" type="number" min="0" step="any" inputMode="decimal" value={form.price} onChange={set('price')} error={errors.price} />
-          <div className="flex items-center gap-4 sm:col-span-3">
-            <button type="submit" className="btn-primary">Save listing</button>
-            {saved && <p role="status" className="text-sm font-semibold text-ok">{saved}</p>}
+          {admin && !editing && (
+            <Field label="Cooperative" error={errors.cooperative_id}>
+              {(p) => <select {...p} value={form.cooperative_id} onChange={set('cooperative_id')}><option value="">Choose…</option>{(coops || []).map((c) => <option key={c.cooperative_id} value={c.cooperative_id}>{c.name}</option>)}</select>}
+            </Field>
+          )}
+          <Field label="Volume (kg)" name="volume_kg" value={form.volume_kg} onChange={set('volume_kg')} error={errors.volume_kg} inputMode="decimal" autoComplete="off" />
+          <Field label="Asking price (SSP per kg)" name="asking_price_ssp_per_kg" value={form.asking_price_ssp_per_kg} onChange={set('asking_price_ssp_per_kg')} error={errors.asking_price_ssp_per_kg} inputMode="decimal" autoComplete="off" />
+          {!editing && (
+            <Field label="Farmer (optional)" error={errors.farmer_id} hint="Leave empty for the whole cooperative.">
+              {(p) => <select {...p} value={form.farmer_id} onChange={set('farmer_id')}><option value="">Whole cooperative</option>{farmerChoices.map((f) => <option key={f.farmer_id} value={f.farmer_id}>{f.full_name}</option>)}</select>}
+            </Field>
+          )}
+          <div className="flex gap-3 sm:col-span-2">
+            <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Post listing'}</button>
+            <button type="button" className="btn-quiet" onClick={() => setForm(null)}>Cancel</button>
           </div>
         </form>
       )}
 
-      <DataTable
-        caption="Your cooperative’s listings"
-        rows={mine}
-        columns={[
-          { key: 'crop', label: 'Crop' },
-          { key: 'volumeKg', label: 'Volume (kg)', align: 'right', render: (r) => formatKg(r.volumeKg) },
-          { key: 'price', label: 'Price (SSP per kg)', align: 'right', render: (r) => formatKg(r.price) },
-          { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-        ]}
-      />
+      {loading && !rows ? <p className="text-muted">Loading…</p> : (
+        <DataTable caption="Listings" columns={columns} rows={rows || []} rowKey={(r) => r.listing_id} empty="No listings posted yet."
+          footer={rows && rows.length > 0 && <tr><td className="px-4 py-3" colSpan={3}>Available now</td><td className="px-4 py-3 text-right">{kg(available.reduce((s, r) => s + r.volume_kg, 0))}</td><td colSpan={4} /></tr>} />
+      )}
     </>
   )
 }
