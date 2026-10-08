@@ -7,8 +7,8 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.errors import FieldError, friendly
-from app.routers import admin, auth, farmers, listings, monitoring, nodes, reference, rules
+from app.errors import FieldError, ValidationFailed, friendly
+from app.routers import admin, auth, farmers, listings, monitoring, nodes, reference, rules, telemetry
 
 
 def create_app() -> FastAPI:
@@ -40,7 +40,11 @@ def create_app() -> FastAPI:
     async def on_field_error(request: Request, exc: FieldError):
         return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": {exc.field: exc.message}})
 
-    for r in (auth.router, admin.router, farmers.router, nodes.router, listings.router, rules.router,
+    @app.exception_handler(ValidationFailed)
+    async def on_validation_failed(request: Request, exc: ValidationFailed):
+        return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": exc.fields})
+
+    for r in (telemetry.router, auth.router, admin.router, farmers.router, nodes.router, listings.router, rules.router,
               monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router):
         app.include_router(r)
     return app

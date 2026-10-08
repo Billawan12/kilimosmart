@@ -17,6 +17,15 @@ class Settings:
     jwt_expire_hours: int
     bcrypt_rounds: int
     cors_origins: tuple[str, ...]
+    sms_provider: str            # LOG (default) or AFRICAS_TALKING
+    sms_log_path: str
+    at_username: str
+    at_api_key: str
+    at_sender_id: str
+    at_sandbox: bool
+    alert_cooldown_hours: float  # the same rule will not text the same node's farmer again inside this window
+    max_future_skew_minutes: int  # a node clock may run this far ahead of the server
+    max_reading_age_days: int     # readings older than this are refused
 
 
 def get_settings() -> Settings:
@@ -28,10 +37,25 @@ def get_settings() -> Settings:
             "Copy .env.example to .env and set it."
         )
     origins = os.environ.get("CORS_ORIGINS", "http://localhost:5173")
+    provider = os.environ.get("SMS_PROVIDER", "LOG").strip().upper()
+    if provider not in ("LOG", "AFRICAS_TALKING"):
+        raise RuntimeError("SMS_PROVIDER must be LOG or AFRICAS_TALKING.")
+    at_key = os.environ.get("AFRICASTALKING_API_KEY", "").strip()
+    if provider == "AFRICAS_TALKING" and not at_key:
+        raise RuntimeError("SMS_PROVIDER is AFRICAS_TALKING but AFRICASTALKING_API_KEY is empty.")
     return Settings(
         jwt_secret=secret,
         database_path=os.environ.get("DATABASE_PATH", str(BASE_DIR / "kilimosmart.db")),
         jwt_expire_hours=int(os.environ.get("JWT_EXPIRE_HOURS", "24")),
         bcrypt_rounds=int(os.environ.get("BCRYPT_ROUNDS", "12")),
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
+        sms_provider=provider,
+        sms_log_path=os.environ.get("SMS_LOG_PATH", str(BASE_DIR / "sms_outbox.log")),
+        at_username=os.environ.get("AFRICASTALKING_USERNAME", "sandbox").strip() or "sandbox",
+        at_api_key=at_key,
+        at_sender_id=os.environ.get("AFRICASTALKING_SENDER_ID", "").strip(),
+        at_sandbox=os.environ.get("AFRICASTALKING_SANDBOX", "true").strip().lower() != "false",
+        alert_cooldown_hours=float(os.environ.get("ALERT_COOLDOWN_HOURS", "24")),
+        max_future_skew_minutes=int(os.environ.get("MAX_FUTURE_SKEW_MINUTES", "5")),
+        max_reading_age_days=int(os.environ.get("MAX_READING_AGE_DAYS", "30")),
     )

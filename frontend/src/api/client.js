@@ -70,6 +70,8 @@ export const api = {
   updateNode: (id, b) => request(`/api/v1/nodes/${id}`, j('PATCH', b)),
   rotateNodeKey: (id) => request(`/api/v1/nodes/${id}/rotate-key`, j('POST')),
   deleteNode: (id) => request(`/api/v1/nodes/${id}`, j('DELETE')),
+  nodeReadings: (id, p) => request(`/api/v1/nodes/${id}/readings${qs(p)}`),
+  rejections: () => request('/api/v1/rejections'),
 
   listings: (p) => request(`/api/v1/listings${qs(p)}`),
   listingSummary: (p) => request(`/api/v1/listings/summary${qs(p)}`),

@@ -33,6 +33,7 @@ Operators only ever see their own cooperative's records. Administrators see ever
 | GET | `/api/v1/health` | anyone |
 | POST | `/api/v1/auth/login`, `/api/v1/auth/register` | anyone |
 | GET | `/api/v1/auth/me` | signed in |
+| POST | `/api/v1/telemetry` | a field node, with its `X-Node-Key` header |
 | GET, POST | `/api/v1/farmers` | operator, admin |
 | PATCH, DELETE | `/api/v1/farmers/{id}` | operator, admin |
 | GET, POST | `/api/v1/nodes` | operator, admin |
@@ -53,6 +54,24 @@ Operators only ever see their own cooperative's records. Administrators see ever
 
 Every body is checked by a strict Pydantic model (unknown fields are refused). A failed check returns status 422 with one plain sentence per field, for example `{"fields": {"phone_number": "Use +211 followed by 9 digits, with no spaces."}}`, which the forms show next to the field. Conflicts (a duplicate phone number or device ID) return 409. Records are never deleted while other records depend on them.
 
+## Telemetry, alerts and SMS
+
+A node posts `{device_uid, soil_moisture_percentage, ambient_temperature_c, agronomic_index, recorded_at}` to `POST /api/v1/telemetry` with its secret in an `X-Node-Key` header. The body is checked strictly (numbers must be numbers, the time needs a zone, unknown fields are refused). A reading is refused, and the reason logged for administrators, when:
+
+| Answer | Why |
+|---|---|
+| 401 | key missing, key wrong, or device unknown (the reply is identical, so it cannot be used to find device IDs) |
+| 403 | the node has been set inactive |
+| 413 | body over 4 KB |
+| 422 | a value is out of range or malformed, or the time is more than 5 minutes ahead or 30 days old |
+| 409 | the node already sent a reading for that time |
+
+An accepted reading is stored, then the rule engine compares it with the active rules for the node's crop. When a rule fires and the same rule has not already alerted that node within `ALERT_COOLDOWN_HOURS` (default 24, measured on reading time), an alert event and a QUEUED SMS are recorded first, and only then is the message sent. A failed send leaves the alert on record with status FAILED and the reason; it never makes the node's request fail. Messages use the farmer's language only when a reviewed template exists, so a template still marked as a placeholder is never sent. Text is cut to 160 characters.
+
+`SMS_PROVIDER=LOG` (default) writes each message to `SMS_LOG_PATH`. `SMS_PROVIDER=AFRICAS_TALKING` calls the Africa's Talking messaging API (the sandbox unless `AFRICASTALKING_SANDBOX=false`). The sandbox only simulates delivery, and the provider has been tested against simulated gateway replies, not yet against the live sandbox.
+
+The simulator, `python -m scripts.simulate_fields --help`, posts through this same endpoint, so the rest of the system cannot tell it from hardware.
+
 ## Accounts and registration
 
 - **Farmers never register.** An operator adds them, and they only receive SMS.
@@ -63,4 +82,4 @@ Every body is checked by a strict Pydantic model (unknown fields are refused). A
 
 ## Known gaps (planned for Weeks 8-9)
 
-No email verification, no rate limiting on login or registration, and `users` has no `created_at`, so the Access requests list cannot show when a request was made.
+The ingest endpoint has no rate limit, so an unauthenticated caller could fill the rejection log. No email verification, no rate limiting on login or registration, and `users` has no `created_at`, so the Access requests list cannot show when a request was made.

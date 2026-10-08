@@ -4,6 +4,7 @@ import DataTable from '../components/DataTable'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
+import ReadingsPanel from '../components/ReadingsPanel'
 import StatusBadge from '../components/StatusBadge'
 import { useLoad } from '../hooks/useLoad'
 import { apiErrors, when } from '../utils'
@@ -23,6 +24,7 @@ export default function Nodes() {
   const [secret, setSecret] = useState(null)
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [viewing, setViewing] = useState(null)
 
   const set = (k) => (e) => setForm({ ...form, [k]: k === 'device_uid' ? e.target.value.toUpperCase() : e.target.value })
   const open = () => { setForm({ ...BLANK }); setErrors({}); setFormError(''); setNote(''); setPageError('') }
@@ -77,6 +79,7 @@ export default function Nodes() {
     { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
     { key: 'actions', label: 'Actions', render: (r) => (
       <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-quiet px-3 py-1" onClick={() => setViewing(viewing?.node_id === r.node_id ? null : r)}>Readings<span className="sr-only"> for {r.device_uid}</span></button>
         <button type="button" className="btn-quiet px-3 py-1" onClick={() => act(() => api.updateNode(r.node_id, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), `${r.device_uid} is now ${r.status === 'ACTIVE' ? 'inactive' : 'active'}.`)}>{r.status === 'ACTIVE' ? 'Set inactive' : 'Set active'}<span className="sr-only"> {r.device_uid}</span></button>
         <button type="button" className="btn-quiet px-3 py-1" onClick={() => newKey(r)}>New key<span className="sr-only"> for {r.device_uid}</span></button>
         <button type="button" className="btn-quiet px-3 py-1 text-critical" onClick={() => window.confirm(`Delete ${r.device_uid}?`) && act(() => api.deleteNode(r.node_id), `${r.device_uid} deleted.`)}>Delete<span className="sr-only"> {r.device_uid}</span></button>
@@ -102,6 +105,8 @@ export default function Nodes() {
           </div>
         </section>
       )}
+
+      {viewing && <ReadingsPanel node={viewing} onClose={() => setViewing(null)} />}
 
       {form && (
         <form onSubmit={save} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-3" aria-label="Register node">

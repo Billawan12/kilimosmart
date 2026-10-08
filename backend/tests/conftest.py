@@ -48,3 +48,55 @@ ADMIN = "admin@kilimosmart.example"
 
 def auth(client, email):
     return {"Authorization": f"Bearer {login(client, email).json()['access_token']}"}
+
+
+# ---- telemetry helpers --------------------------------------------------------------------------
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+from app.services.sms import SendResult, get_sms_provider  # noqa: E402
+
+KEYS = {  # the development-only keys that scripts/seed_data.py gives the four demo nodes
+    "NODE-JUBA-SORG-001": "dev-key-juba-sorg-001",
+    "NODE-JUBA-GNUT-001": "dev-key-juba-gnut-001",
+    "NODE-BOR-SORG-001": "dev-key-bor-sorg-001",
+    "NODE-BOR-GNUT-001": "dev-key-bor-gnut-001",
+}
+
+
+class FakeProvider:
+    """Records what would have been texted, and can be told to fail."""
+
+    name = "LOG"
+
+    def __init__(self, ok: bool = True, boom: bool = False):
+        self.sent, self.ok, self.boom = [], ok, boom
+
+    def send(self, phone, body):
+        if self.boom:
+            raise RuntimeError("provider exploded")
+        self.sent.append((phone, body))
+        return SendResult(True, ref=f"fake-{len(self.sent)}") if self.ok else SendResult(False, error="gateway down")
+
+
+@pytest.fixture()
+def sms(client):
+    fake = FakeProvider()
+    client.app.dependency_overrides[get_sms_provider] = lambda: fake
+    return fake
+
+
+def when(minutes_ago: float = 0) -> str:
+    t = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=minutes_ago)
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def payload(device="NODE-JUBA-SORG-001", moisture=40.0, temp=30.0, index=60.0, at=None, **over):
+    return {"device_uid": device, "soil_moisture_percentage": moisture, "ambient_temperature_c": temp,
+            "agronomic_index": index, "recorded_at": at or when(), **over}
+
+
+def ingest(client, body=None, device="NODE-JUBA-SORG-001", key="USE_DEVICE_KEY", **kw):
+    body = payload(device=device, **kw) if body is None else body
+    k = KEYS.get(device, "unknown") if key == "USE_DEVICE_KEY" else key
+    headers = {"X-Node-Key": k} if k is not None else {}
+    return client.post("/api/v1/telemetry", json=body, headers=headers)

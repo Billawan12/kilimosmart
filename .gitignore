@@ -12,3 +12,7 @@ sms_log.txt
 # SQLite write-ahead log files
 *.db-wal
 *.db-shm
+
+# Simulator keys and the SMS log file hold secrets and phone numbers
+simulator_nodes.json
+sms_outbox.log

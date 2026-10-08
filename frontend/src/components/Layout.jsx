@@ -19,7 +19,7 @@ export default function Layout() {
   const location = useLocation()
   useEffect(() => setOpen(false), [location.pathname])
 
-  const nav = user.role === 'BUYER' ? BUYER_NAV : user.role === 'ADMIN' ? [...OPERATOR_NAV, { to: '/app/access', label: 'Access requests' }] : OPERATOR_NAV
+  const nav = user.role === 'BUYER' ? BUYER_NAV : user.role === 'ADMIN' ? [...OPERATOR_NAV, { to: '/app/access', label: 'Access requests' }, { to: '/app/rejections', label: 'Rejected readings' }] : OPERATOR_NAV
   const place = [user.cooperative_name, user.county_name && `${user.county_name} County`].filter(Boolean).join(', ')
 
   return (

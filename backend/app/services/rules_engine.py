@@ -1,0 +1,95 @@
+"""The rule engine: compare one stored reading with the crop's active rules and queue SMS alerts.
+
+Deterministic on purpose: the same reading and the same rules always give the same alerts, so an
+operator can always explain why a message was sent. No machine learning.
+"""
+from __future__ import annotations
+
+import operator
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+from app.services.sms import SmsProvider
+
+OPS = {"LT": operator.lt, "LTE": operator.le, "GT": operator.gt, "GTE": operator.ge}
+VALUE_COLUMN = {"SOIL_MOISTURE": "soil_moisture_percentage", "TEMPERATURE": "ambient_temperature_c", "AGRONOMIC_INDEX": "agronomic_index"}
+SMS_LIMIT = 160
+
+
+@dataclass
+class Alert:
+    event_id: int
+    sms_id: int
+    rule_id: int
+    severity: str
+    metric: str
+    phone: str
+    body: str
+    sms_status: str = "QUEUED"
+
+
+def parse_time(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def _template_body(conn: sqlite3.Connection, rule: sqlite3.Row, language: str) -> str:
+    """Pick the farmer's language when a reviewed template exists, otherwise fall back to the rule's own.
+
+    A template still marked as a placeholder is never sent to a farmer.
+    """
+    own = conn.execute("SELECT template_key, locale, body FROM alert_templates WHERE template_id = ?", (rule["template_id"],)).fetchone()
+    if language and language != own["locale"]:
+        suffix = "_" + own["locale"]
+        stem = own["template_key"][: -len(suffix)] if own["template_key"].endswith(suffix) else own["template_key"]
+        other = conn.execute("SELECT body FROM alert_templates WHERE template_key = ? AND locale = ?", (f"{stem}_{language}", language)).fetchone()
+        if other and "[PLACEHOLDER" not in other["body"]:
+            return other["body"]
+    return own["body"]
+
+
+def _cooling_down(conn: sqlite3.Connection, node_id: int, rule_id: int, reading_id: int, this_time: datetime, hours: float) -> bool:
+    row = conn.execute(
+        "SELECT MAX(r.recorded_at) FROM alert_events e JOIN telemetry_readings r ON r.reading_id = e.reading_id "
+        "WHERE r.node_id = ? AND e.rule_id = ? AND e.reading_id <> ?", (node_id, rule_id, reading_id)).fetchone()[0]
+    if row is None:
+        return False
+    return abs(this_time - parse_time(row)) < timedelta(hours=hours)
+
+
+def queue_alerts(conn: sqlite3.Connection, reading_id: int, provider_name: str, cooldown_hours: float) -> list[Alert]:
+    """Record an alert event and a QUEUED SMS for every rule the reading breaks. Nothing is sent here."""
+    r = conn.execute(
+        "SELECT t.*, n.crop_id, n.farmer_id, f.phone_number, f.preferred_language FROM telemetry_readings t "
+        "JOIN sensor_nodes n ON n.node_id = t.node_id JOIN farmers f ON f.farmer_id = n.farmer_id WHERE t.reading_id = ?", (reading_id,)).fetchone()
+    this_time = parse_time(r["recorded_at"])
+    alerts: list[Alert] = []
+    rules = conn.execute("SELECT * FROM alert_rules WHERE crop_id = ? AND is_active = 1 ORDER BY rule_id", (r["crop_id"],)).fetchall()
+    for rule in rules:
+        value = r[VALUE_COLUMN[rule["metric"]]]
+        if not OPS[rule["operator"]](value, rule["threshold"]):
+            continue
+        if _cooling_down(conn, r["node_id"], rule["rule_id"], reading_id, this_time, cooldown_hours):
+            continue
+        body = _template_body(conn, rule, r["preferred_language"]).replace("{value}", f"{value:.1f}")
+        if len(body) > SMS_LIMIT:
+            body = body[: SMS_LIMIT - 3] + "..."
+        event_id = conn.execute("INSERT INTO alert_events(reading_id, rule_id, farmer_id) VALUES (?, ?, ?)", (reading_id, rule["rule_id"], r["farmer_id"])).lastrowid
+        sms_id = conn.execute("INSERT INTO sms_messages(event_id, phone_number, body, provider, status) VALUES (?, ?, ?, ?, 'QUEUED')",
+                              (event_id, r["phone_number"], body, provider_name)).lastrowid
+        alerts.append(Alert(event_id, sms_id, rule["rule_id"], rule["severity"], rule["metric"], r["phone_number"], body))
+    conn.commit()  # the alert is on record before any message leaves the building
+    return alerts
+
+
+def deliver(conn: sqlite3.Connection, provider: SmsProvider, alerts: list[Alert]) -> None:
+    """Send each queued message and record the outcome. A provider failure never loses the alert."""
+    for a in alerts:
+        try:
+            result = provider.send(a.phone, a.body)
+            ok, ref = result.ok, result.ref if result.ok else f"FAILED: {result.error}"[:200]
+        except Exception as e:  # noqa: BLE001  a broken provider must not break ingest
+            ok, ref = False, f"FAILED: {e.__class__.__name__}"[:200]
+        a.sms_status = "SENT" if ok else "FAILED"
+        conn.execute("UPDATE sms_messages SET status = ?, provider_ref = ? WHERE sms_id = ?", (a.sms_status, ref, a.sms_id))
+        conn.commit()
