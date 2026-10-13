@@ -26,6 +26,11 @@ class Settings:
     alert_cooldown_hours: float  # the same rule will not text the same node's farmer again inside this window
     max_future_skew_minutes: int  # a node clock may run this far ahead of the server
     max_reading_age_days: int     # readings older than this are refused
+    login_max_failures: int       # wrong passwords allowed per account and address inside the window
+    login_ip_max_failures: int    # wrong passwords allowed per address, across all accounts
+    login_window_minutes: int     # length of that window; the lock lifts itself when it passes
+    register_max_per_hour: int    # access requests allowed per address per hour
+    ingest_reject_max_per_minute: int  # refused readings allowed per address per minute before it is told to slow down
 
 
 def get_settings() -> Settings:
@@ -58,4 +63,9 @@ def get_settings() -> Settings:
         alert_cooldown_hours=float(os.environ.get("ALERT_COOLDOWN_HOURS", "24")),
         max_future_skew_minutes=int(os.environ.get("MAX_FUTURE_SKEW_MINUTES", "5")),
         max_reading_age_days=int(os.environ.get("MAX_READING_AGE_DAYS", "30")),
+        login_max_failures=int(os.environ.get("LOGIN_MAX_FAILURES", "5")),
+        login_ip_max_failures=int(os.environ.get("LOGIN_IP_MAX_FAILURES", "20")),
+        login_window_minutes=int(os.environ.get("LOGIN_WINDOW_MINUTES", "15")),
+        register_max_per_hour=int(os.environ.get("REGISTER_MAX_PER_HOUR", "5")),
+        ingest_reject_max_per_minute=int(os.environ.get("INGEST_REJECT_MAX_PER_MINUTE", "30")),
     )

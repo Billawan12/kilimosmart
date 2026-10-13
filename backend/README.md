@@ -80,6 +80,20 @@ The simulator, `python -m scripts.simulate_fields --help`, posts through this sa
 - The role is never read from the request, and the reply is identical whether or not the email already exists, so the form cannot be used to discover who has an account.
 - A correct password on an inactive account gets "not active yet". A wrong password always gets the same generic message.
 
-## Known gaps (planned for Weeks 8-9)
+## Security controls (Weeks 8-9)
 
-The ingest endpoint has no rate limit, so an unauthenticated caller could fill the rejection log. No email verification, no rate limiting on login or registration, and `users` has no `created_at`, so the Access requests list cannot show when a request was made.
+| Control | Where | Behaviour |
+|---|---|---|
+| Password hashing | `security/passwords.py` | bcrypt, 12 rounds (`BCRYPT_ROUNDS`); passwords over 72 bytes are refused, never silently cut |
+| Sign-in lock | `routers/auth.py`, `security/rate_limit.py` | 5 wrong passwords per address and account (`LOGIN_MAX_FAILURES`) inside 15 minutes (`LOGIN_WINDOW_MINUTES`) gives 429 with `Retry-After`. A locked account is refused before the password is checked. 20 failures from one address across all accounts (`LOGIN_IP_MAX_FAILURES`) locks that address. A good sign-in resets the account count |
+| Access-request limit | `routers/auth.py` | 5 requests per address per hour (`REGISTER_MAX_PER_HOUR`); duplicates count like new emails, so nothing leaks |
+| Ingest flood limit | `routers/telemetry.py` | 30 refused readings per address per minute (`INGEST_REJECT_MAX_PER_MINUTE`), then 429 without writing to the rejection log. Good readings and repeats (409) do not count |
+| Password rules | `schemas/user.py` | at least 10 characters, not containing the email, not on a short list of common passwords (NIST SP 800-63B) |
+| Response headers | `security/headers.py` | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `Cache-Control: no-store` on every `/api/` response |
+| Audit trail | logger `kilimosmart.security` | `login_ok`, `login_failed`, `login_locked`, `register_requested`, `access_approved`, `access_rejected`, `ingest_limited`. Passwords and keys are never logged |
+
+The counters live in the memory of one server process. They reset on restart and are not shared between processes, which is enough for this single-server prototype. The address used is the direct peer address; `X-Forwarded-For` is not trusted because any client can forge it, so behind a reverse proxy this needs configuring.
+
+## Known gaps
+
+No email verification, so a buyer request is only checked by an administrator. `users` has no `created_at`, so the Access requests list cannot show when a request was made. Tokens cannot be revoked before they expire (24 hours), except that switching an account off stops its token working at once. The audit trail is a log, not a database table, so it is not shown in the interface.

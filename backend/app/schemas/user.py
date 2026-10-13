@@ -1,7 +1,17 @@
 """Request and response shapes for authentication. password_hash is never exposed."""
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+
+# NIST SP 800-63B asks services to refuse passwords found in lists of commonly used ones. This is a
+# short list of the worst offenders that are long enough to pass the length rule; a real service
+# would check against a large breached-password list.
+COMMON_PASSWORDS = frozenset({
+    "password12", "password123", "password1234", "passw0rd123", "1234567890", "12345678910", "qwertyuiop",
+    "qwerty12345", "1q2w3e4r5t", "abcdefghij", "iloveyou123", "welcome123", "welcome1234", "letmein1234",
+    "admin12345", "administrator", "kilimosmart", "kilimosmart1", "kilimosmart123", "changeme123",
+})
 
 
 class UserLogin(BaseModel):
@@ -45,6 +55,13 @@ class RegisterIn(BaseModel):
         if self.password.lower() == self.email.lower() or (len(local) >= 4 and local in self.password.lower()):
             raise ValueError("Password must not contain your email address.")
         return self
+
+    @field_validator("password")
+    @classmethod
+    def password_is_not_common(cls, value: str) -> str:
+        if value.lower() in COMMON_PASSWORDS or len(set(value)) < 4:
+            raise ValueError("Choose a less common password.")
+        return value
 
 
 class PendingUserOut(BaseModel):

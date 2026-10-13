@@ -7,6 +7,8 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.security.headers import SecurityHeadersMiddleware
+from app.security.rate_limit import SlidingWindowLimiter
 from app.errors import FieldError, ValidationFailed, friendly
 from app.routers import admin, auth, farmers, listings, monitoring, nodes, reference, rules, telemetry
 
@@ -17,6 +19,14 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="SMS-first advisory and cooperative market aggregation. Simulated telemetry.",
     )
+    cfg = get_settings()
+    window = cfg.login_window_minutes * 60
+    # One set of counters per app instance, so every test (and every server process) starts clean.
+    app.state.login_account_limiter = SlidingWindowLimiter(cfg.login_max_failures, window)
+    app.state.login_ip_limiter = SlidingWindowLimiter(cfg.login_ip_max_failures, window)
+    app.state.register_limiter = SlidingWindowLimiter(cfg.register_max_per_hour, 3600)
+    app.state.ingest_reject_limiter = SlidingWindowLimiter(cfg.ingest_reject_max_per_minute, 60)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(get_settings().cors_origins),

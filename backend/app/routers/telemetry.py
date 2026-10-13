@@ -1,4 +1,5 @@
 """Ingest: a field node posts a reading; the system checks it, stores it, runs the rules and sends any SMS."""
+import logging
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -10,11 +11,13 @@ from app.config import Settings, get_settings
 from app.database import get_db
 from app.errors import ValidationFailed, friendly
 from app.schemas.telemetry import IngestOut, ReadingIn
+from app.security.rate_limit import minutes_text
 from app.security.node_keys import generate_node_key, hash_node_key, verify_node_key
 from app.services.rules_engine import deliver, queue_alerts
 from app.services.sms import SmsProvider, get_sms_provider
 
 router = APIRouter(prefix="/api/v1/telemetry", tags=["telemetry"])
+audit = logging.getLogger("kilimosmart.security")
 MAX_BODY_BYTES = 4096
 _DUMMY_HASH = hash_node_key(generate_node_key())  # so an unknown device costs the same as a wrong key
 _BAD_CREDENTIALS = "Invalid device credentials."
@@ -76,5 +79,19 @@ def _process(raw: bytes, key: str | None, conn: sqlite3.Connection, provider: Sm
 @router.post("", response_model=IngestOut, status_code=status.HTTP_201_CREATED)
 async def ingest(request: Request, x_node_key: str | None = Header(default=None), conn: sqlite3.Connection = Depends(get_db),
                  provider: SmsProvider = Depends(get_sms_provider)):
+    ip = request.client.host if request.client else "unknown"
+    limiter = request.app.state.ingest_reject_limiter
+    wait = limiter.retry_after(ip)
+    if wait:
+        # Refused without touching the database, so a flood of bad requests cannot fill the rejection log.
+        audit.warning("ingest_limited ip=%s retry_in=%ss", ip, wait)
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, f"Too many refused readings. Try again in {minutes_text(wait)}.",
+                            headers={"Retry-After": str(wait)})
     raw = await request.body()
-    return await run_in_threadpool(_process, raw, x_node_key, conn, provider, get_settings())
+    try:
+        return await run_in_threadpool(_process, raw, x_node_key, conn, provider, get_settings())
+    except (HTTPException, ValidationFailed) as e:
+        # A repeated reading (409) is a normal retry by a node and does not count against it.
+        if getattr(e, "status_code", 422) != 409:
+            limiter.record(ip)
+        raise

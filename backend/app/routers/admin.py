@@ -1,3 +1,4 @@
+import logging
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -7,6 +8,8 @@ from app.schemas.user import PendingUserOut, UserOut
 from app.services.auth_service import require_role
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
+
+audit = logging.getLogger("kilimosmart.security")
 
 _PENDING = "role = 'BUYER' AND is_active = 0"
 
@@ -18,18 +21,20 @@ def list_requests(conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depen
 
 
 @router.post("/access-requests/{user_id}/approve", response_model=PendingUserOut)
-def approve(user_id: int, conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(require_role("ADMIN"))):
+def approve(user_id: int, conn: sqlite3.Connection = Depends(get_db), admin: UserOut = Depends(require_role("ADMIN"))):
     cur = conn.execute(f"UPDATE users SET is_active = 1 WHERE user_id = ? AND {_PENDING}", (user_id,))
     if cur.rowcount == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No pending request with that id.")
     conn.commit()
+    audit.info("access_approved user_id=%s by_admin=%s", user_id, admin.user_id)
     return dict(conn.execute("SELECT user_id, full_name, email FROM users WHERE user_id = ?", (user_id,)).fetchone())
 
 
 @router.delete("/access-requests/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def reject(user_id: int, conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(require_role("ADMIN"))):
+def reject(user_id: int, conn: sqlite3.Connection = Depends(get_db), admin: UserOut = Depends(require_role("ADMIN"))):
     cur = conn.execute(f"DELETE FROM users WHERE user_id = ? AND {_PENDING}", (user_id,))
     if cur.rowcount == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No pending request with that id.")
     conn.commit()
+    audit.info("access_rejected user_id=%s by_admin=%s", user_id, admin.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
