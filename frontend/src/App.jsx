@@ -11,6 +11,7 @@ import NotFound from './pages/NotFound'
 import Nodes from './pages/Nodes'
 import AccessRequests from './pages/AccessRequests'
 import RejectedReadings from './pages/RejectedReadings'
+import Reports from './pages/Reports'
 import Register from './pages/Register'
 import Rules from './pages/Rules'
 import SmsLog from './pages/SmsLog'
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="rules" element={<Rules />} />
             <Route path="listings" element={<Listings />} />
             <Route path="sms" element={<SmsLog />} />
+            <Route path="reports" element={<Reports />} />
           </Route>
           <Route element={<ProtectedRoute roles={['BUYER']} />}>
             <Route path="inventory" element={<Inventory />} />

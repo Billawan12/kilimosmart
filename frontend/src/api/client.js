@@ -85,4 +85,29 @@ export const api = {
   updateRule: (id, b) => request(`/api/v1/rules/${id}`, j('PATCH', b)),
 
   sms: (p) => request(`/api/v1/sms${qs(p)}`),
+
+  reportSummary: (p) => request(`/api/v1/reports/summary${qs(p)}`),
+}
+
+/** The alert log as a CSV file. It needs the Bearer token, so a plain link would not work. */
+export async function downloadAlertsCsv(params) {
+  const token = getToken()
+  let res
+  try {
+    res = await fetch(`${BASE}/api/v1/reports/alerts.csv${qs(params)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Check that the API is running, then try again.')
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    throw new ApiError(res.status, typeof data?.detail === 'string' ? data.detail : 'The export failed. Try again.')
+  }
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `kilimosmart-alerts-last-${params?.days ?? 30}-days.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }

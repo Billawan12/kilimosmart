@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from app.security.headers import SecurityHeadersMiddleware
 from app.security.rate_limit import SlidingWindowLimiter
 from app.errors import FieldError, ValidationFailed, friendly
-from app.routers import admin, auth, farmers, listings, monitoring, nodes, reference, rules, telemetry
+from app.routers import admin, auth, farmers, listings, monitoring, nodes, reference, reports, rules, telemetry
 
 
 def create_app() -> FastAPI:
@@ -55,7 +55,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": exc.fields})
 
     for r in (telemetry.router, auth.router, admin.router, farmers.router, nodes.router, listings.router, rules.router,
-              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router):
+              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router, reports.router):
         app.include_router(r)
     return app
 

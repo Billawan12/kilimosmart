@@ -94,6 +94,17 @@ The simulator, `python -m scripts.simulate_fields --help`, posts through this sa
 
 The counters live in the memory of one server process. They reset on restart and are not shared between processes, which is enough for this single-server prototype. The address used is the direct peer address; `X-Forwarded-For` is not trusted because any client can forge it, so behind a reverse proxy this needs configuring.
 
+## Reports (Weeks 10-11)
+
+Staff only (operator or admin). Operators see their own cooperative; admins see all.
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /api/v1/reports/summary?days=30` | Totals, a "needs attention" list, alerts by county/crop/severity, SMS delivery, readings, field nodes (silent after 24 hours), farmers with most alerts, harvest by county/crop/status, and (admin only) refused readings by reason |
+| `GET /api/v1/reports/alerts.csv?days=30` | The alert log as a CSV file. No phone numbers. Cells that start with `=`, `+`, `-` or `@` are prefixed so a spreadsheet will not run them as formulas |
+
+`days` is 1 to 365. The page is at `/app/reports`.
+
 ## Known gaps
 
 No email verification, so a buyer request is only checked by an administrator. `users` has no `created_at`, so the Access requests list cannot show when a request was made. Tokens cannot be revoked before they expire (24 hours), except that switching an account off stops its token working at once. The audit trail is a log, not a database table, so it is not shown in the interface.

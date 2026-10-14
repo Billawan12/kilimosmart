@@ -9,6 +9,7 @@ const OPERATOR_NAV = [
   { to: '/app/rules', label: 'Alert rules' },
   { to: '/app/listings', label: 'Listings' },
   { to: '/app/sms', label: 'SMS log' },
+  { to: '/app/reports', label: 'Reports' },
 ]
 const BUYER_NAV = [{ to: '/app/inventory', label: 'Inventory', end: true }]
 const ROLE_LABEL = { ADMIN: 'Administrator', OPERATOR: 'Operator', BUYER: 'Buyer' }
