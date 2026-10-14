@@ -1,31 +1,25 @@
 import { useState } from 'react'
 import { api, downloadAlertsCsv } from '../api/client'
 import DataTable from '../components/DataTable'
+import Icon from '../components/Icon'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
+import StatStrip from '../components/StatStrip'
 import StatusBadge from '../components/StatusBadge'
-import { useLoad } from '../hooks/useLoad'
 import { useAuth } from '../context/AuthContext'
-import { kg, ssp, when } from '../utils'
+import { useLoad } from '../hooks/useLoad'
+import { kg, nice, plural, ssp, when } from '../utils'
 
 const PERIODS = [7, 30, 90]
 const words = (s) => String(s || '').replaceAll('_', ' ').toLowerCase()
-
-function Figure({ label, value, note }) {
-  return (
-    <div className="panel p-4">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-1 font-display text-2xl font-bold">{value}</dd>
-      {note && <dd className="mt-1 text-sm text-muted">{note}</dd>}
-    </div>
-  )
-}
+const ACCENT = { warning: 'border-gold bg-gold-soft', info: 'border-river bg-river-soft' }
 
 function Section({ id, title, intro, children }) {
   return (
-    <section aria-labelledby={id} className="mt-8">
-      <h2 id={id} className="font-display text-lg font-bold">{title}</h2>
-      {intro && <p className="mb-3 mt-1 text-sm text-muted">{intro}</p>}
+    <section aria-labelledby={id} className="mt-10">
+      <h2 id={id} className="section-title">{title}</h2>
+      {intro && <p className="mb-4 mt-1 text-sm text-muted">{intro}</p>}
+      {!intro && <div className="mb-4" />}
       {children}
     </section>
   )
@@ -58,17 +52,18 @@ export default function Reports() {
       <PageHeader
         title="Reports"
         actions={
-          <button type="button" className="btn btn-quiet" onClick={exportCsv} disabled={exporting}>
-            {exporting ? 'Preparing file…' : 'Download alerts (CSV)'}
+          <button type="button" className="btn-quiet" onClick={exportCsv} disabled={exporting}>
+            <Icon name="download" className="h-4 w-4" />{exporting ? 'Preparing file…' : 'Download alerts (CSV)'}
           </button>
         }
       >
-        {user.role === 'ADMIN' ? 'All cooperatives.' : 'Your cooperative.'} Alerts, messages, field nodes and harvest listings in one place.
+        {user.role === 'ADMIN' ? 'All cooperatives.' : 'Your cooperative.'} Alerts, messages, field nodes and harvest listings for the period you choose.
       </PageHeader>
 
-      <div role="group" aria-label="Time period" className="mb-4 flex flex-wrap gap-2">
+      <div role="group" aria-label="Time period" className="mb-2 inline-flex rounded-full border border-line bg-surface p-1">
         {PERIODS.map((p) => (
-          <button key={p} type="button" aria-pressed={days === p} onClick={() => setDays(p)} className={`btn ${days === p ? 'btn-primary' : 'btn-quiet'}`}>
+          <button key={p} type="button" aria-pressed={days === p} onClick={() => setDays(p)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${days === p ? 'bg-night text-white' : 'hover:bg-river-soft'}`}>
             Last {p} days
           </button>
         ))}
@@ -76,34 +71,34 @@ export default function Reports() {
 
       <Notice>{error}</Notice>
       <Notice>{exportError}</Notice>
-      {loading && !data && <p className="text-muted">Loading…</p>}
+      {loading && !data && <p className="mt-6 text-muted">Loading…</p>}
 
       {data && (
-        <div aria-busy={loading}>
-          <p className="text-sm text-muted">Covers the last {data.period_days} days, up to {when(data.generated_at)}.</p>
+        <div aria-busy={loading} className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+          <p className="mb-6 mt-3 text-sm text-muted">Covers the last {data.period_days} days, up to {when(data.generated_at)}.</p>
+
+          <StatStrip
+            items={[
+              { label: 'Alerts', value: t.alerts, note: `${t.critical_alerts} critical` },
+              { label: 'SMS sent', value: t.sms_delivery_rate === null ? 'None yet' : `${t.sms_delivery_rate}%`, note: `${plural(t.sms, 'message', 'messages')}, ${t.sms_failed} failed` },
+              { label: 'Nodes reporting', value: `${t.nodes_active - t.nodes_silent} of ${t.nodes_active}`, note: `${t.nodes_silent} silent for over a day` },
+              { label: 'Harvest listed', value: kg(harvestTotal), note: 'Withdrawn listings left out' },
+            ]}
+          />
 
           <Section id="attention" title="Needs attention">
             {data.attention.length === 0 ? (
-              <p className="panel px-4 py-3 text-sm">Nothing needs attention. Nodes are reporting and messages are going out.</p>
+              <p className="panel px-5 py-4 text-sm">Nothing needs attention. Nodes are reporting and messages are going out.</p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {data.attention.map((a, i) => (
-                  <li key={i} className="panel flex items-start gap-3 px-4 py-3 text-sm">
+                  <li key={i} className={`flex items-start gap-3 rounded-xl border-l-4 px-5 py-3.5 text-[15px] ${ACCENT[a.level] || ACCENT.info}`}>
                     <StatusBadge value={a.level === 'warning' ? 'WARNING' : 'INFO'} />
                     <span>{a.text}</span>
                   </li>
                 ))}
               </ul>
             )}
-          </Section>
-
-          <Section id="figures" title="Key figures">
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Figure label="Alerts" value={t.alerts} note={`${t.critical_alerts} critical`} />
-              <Figure label="SMS sent" value={t.sms_delivery_rate === null ? 'None yet' : `${t.sms_delivery_rate}%`} note={`${t.sms} messages, ${t.sms_failed} failed`} />
-              <Figure label="Nodes reporting" value={`${t.nodes_active - t.nodes_silent} of ${t.nodes_active}`} note={`${t.nodes_silent} silent for over a day`} />
-              <Figure label="Harvest listed" value={kg(harvestTotal)} note="Withdrawn listings left out" />
-            </dl>
           </Section>
 
           <Section id="alerts" title="Alerts by county and crop" intro="How often each rule fired in this period.">
@@ -114,7 +109,7 @@ export default function Reports() {
               empty="No alerts in this period."
               columns={[
                 { key: 'county_name', label: 'County' },
-                { key: 'crop_code', label: 'Crop' },
+                { key: 'crop_code', label: 'Crop', render: (r) => nice(r.crop_code) },
                 { key: 'metric', label: 'Reading', render: (r) => words(r.metric) },
                 { key: 'severity', label: 'Severity', render: (r) => <StatusBadge value={r.severity} /> },
                 { key: 'alerts', label: 'Alerts', align: 'right' },
@@ -129,9 +124,9 @@ export default function Reports() {
               rowKey={(r) => r.farmer_id}
               empty="No alerts in this period."
               columns={[
-                { key: 'farmer_name', label: 'Farmer' },
+                { key: 'farmer_name', label: 'Farmer', render: (r) => <span className="font-semibold">{r.farmer_name}</span> },
                 { key: 'county_name', label: 'County' },
-                { key: 'crops', label: 'Crop', render: (r) => String(r.crops || '').replaceAll(',', ', ') },
+                { key: 'crops', label: 'Crop', render: (r) => String(r.crops || '').split(',').map(nice).join(', ') },
                 { key: 'alerts', label: 'Alerts', align: 'right' },
                 { key: 'last_alert_at', label: 'Latest', render: (r) => when(r.last_alert_at) },
               ]}
@@ -145,10 +140,10 @@ export default function Reports() {
               rowKey={(r) => r.node_id}
               empty="No field nodes are registered."
               columns={[
-                { key: 'device_uid', label: 'Node' },
+                { key: 'device_uid', label: 'Node', render: (r) => <span className="font-mono text-xs font-semibold">{r.device_uid}</span> },
                 { key: 'farmer_name', label: 'Farmer' },
                 { key: 'county_name', label: 'County' },
-                { key: 'crop_code', label: 'Crop' },
+                { key: 'crop_code', label: 'Crop', render: (r) => nice(r.crop_code) },
                 { key: 'last_reading_at', label: 'Last reading', render: (r) => (r.last_reading_at ? when(r.last_reading_at) : 'Never') },
                 { key: 'silent', label: 'State', render: (r) => (r.silent ? <StatusBadge value="WARNING" /> : <StatusBadge value={r.status} />) },
               ]}
@@ -163,7 +158,7 @@ export default function Reports() {
               empty="No readings in this period."
               columns={[
                 { key: 'county_name', label: 'County' },
-                { key: 'crop_code', label: 'Crop' },
+                { key: 'crop_code', label: 'Crop', render: (r) => nice(r.crop_code) },
                 { key: 'readings', label: 'Readings', align: 'right' },
                 { key: 'avg_moisture', label: 'Average soil moisture', align: 'right', render: (r) => `${r.avg_moisture}%` },
                 { key: 'min_moisture', label: 'Lowest soil moisture', align: 'right', render: (r) => `${r.min_moisture}%` },
@@ -180,7 +175,7 @@ export default function Reports() {
               empty="No harvest has been listed."
               columns={[
                 { key: 'county_name', label: 'County' },
-                { key: 'crop_code', label: 'Crop' },
+                { key: 'crop_code', label: 'Crop', render: (r) => nice(r.crop_code) },
                 { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
                 { key: 'listings', label: 'Listings', align: 'right' },
                 { key: 'volume_kg', label: 'Volume', align: 'right', render: (r) => kg(r.volume_kg) },

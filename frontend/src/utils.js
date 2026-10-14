@@ -13,3 +13,24 @@ export const ssp = (n) => `${Number(n).toLocaleString('en-US', { maximumFraction
 export function apiErrors(err) {
   return { fields: err.fields || {}, message: err.status === 422 ? 'Check the highlighted fields.' : err.message }
 }
+
+/** "12 minutes ago", "3 hours ago", "2 days ago". Falls back to the date for anything older than a week. */
+export function ago(ts, now = Date.now()) {
+  if (!ts) return 'never'
+  const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(ts) ? ts : ts.replace(' ', 'T') + 'Z').getTime()
+  if (Number.isNaN(d)) return ts
+  const m = Math.max(0, Math.round((now - d) / 60000))
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} ${m === 1 ? 'minute' : 'minutes'} ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} ${h === 1 ? 'hour' : 'hours'} ago`
+  const days = Math.round(h / 24)
+  return days <= 7 ? `${days} ${days === 1 ? 'day' : 'days'} ago` : when(ts)
+}
+/** SORGHUM becomes Sorghum. */
+export const nice = (s) => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1).toLowerCase()
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+export function greeting(date = new Date()) {
+  const h = date.getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}

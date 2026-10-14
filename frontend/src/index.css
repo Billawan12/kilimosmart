@@ -14,14 +14,21 @@
 }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
-  .btn-primary { @apply btn bg-river text-white hover:bg-river-dark; }
-  .btn-quiet { @apply btn border border-line bg-surface text-ink hover:bg-river-soft; }
-  .input { @apply block w-full rounded-md border border-[#8EA3A0] bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-river text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.18)] hover:bg-river-dark; }
+  .btn-quiet { @apply btn border border-line bg-surface text-ink hover:border-river/50 hover:bg-river-soft; }
+  .input { @apply block w-full rounded-lg border border-[#8EA3A0] bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted; }
   .input-error { @apply border-critical; }
-  .panel { @apply rounded-md border border-line bg-surface; }
+  .panel { @apply rounded-xl border border-line bg-surface; }
+  .section-title { @apply font-display text-xl font-bold tracking-tight; }
+  .figure-num { @apply font-display font-bold tracking-tight; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: 'lnum' 1, 'tnum' 1; }
 }
 
+/* Interior: one short reveal when a gauge first appears. The water rises to its level. */
+@keyframes fill-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .gauge-fill { transform-origin: 50% 100%; animation: fill-up 1.1s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+}
 /* ---- Landing page motion ---- */
 @keyframes sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 @keyframes drift { from { transform: translateX(-20%); } to { transform: translateX(120%); } }

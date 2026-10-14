@@ -1,0 +1,42 @@
+// Soil moisture drawn as a tube of water, with a notch where this crop's alert limit sits.
+// The scale runs from 0 to 60 percent. Only the notch and the number matter; the words next to the
+// gauge say the same thing, so the colour is never the only signal.
+const MAX = 60
+const H = 132
+const W = 34
+
+export function moistureState(value, limit) {
+  if (value == null) return { key: 'none', word: 'No reading yet', fill: '#B8C4C1' }
+  if (limit == null) return { key: 'ok', word: 'Reading received', fill: '#0E7490' }
+  if (value < limit) return { key: 'low', word: `Below the ${limit}% alert limit`, fill: '#A63D2F' }
+  if (value < limit * 1.25) return { key: 'near', word: `Close to the ${limit}% alert limit`, fill: '#B7791F' }
+  return { key: 'ok', word: `Above the ${limit}% alert limit`, fill: '#0E7490' }
+}
+
+export default function MoistureGauge({ value, limit, delay = 0 }) {
+  const st = moistureState(value, limit)
+  const level = value == null ? 0 : Math.min(1, value / MAX) * (H - 8)
+  const limitY = limit == null ? null : H - 4 - Math.min(1, limit / MAX) * (H - 8)
+  const id = `tube-${Math.round((value ?? 0) * 10)}-${limit ?? 'x'}-${delay}`
+  return (
+    <svg viewBox={`0 0 ${W + 16} ${H}`} width={W + 16} height={H} role="img" aria-label={`Soil moisture ${value ?? 'unknown'} percent. ${st.word}.`} className="shrink-0">
+      <defs><clipPath id={id}><rect x="8" y="2" width={W} height={H - 4} rx="15" /></clipPath></defs>
+      <rect x="8" y="2" width={W} height={H - 4} rx="15" fill="#EEF3F0" stroke="#C5D1CE" strokeWidth="1.5" />
+      <g clipPath={`url(#${id})`}>
+        {value != null && (
+          <g className="gauge-fill" style={{ '--d': `${delay}ms` }}>
+            <rect x="8" y={H - 2 - level} width={W} height={level + 2} fill={st.fill} />
+            <path d={`M8 ${H - 2 - level} q 8.5 -5 17 0 t 17 0 V ${H - 2 - level + 8} H8 Z`} fill={st.fill} />
+            <rect x="8" y={H - 2 - level} width="9" height={level + 2} fill="#fff" opacity=".16" />
+          </g>
+        )}
+      </g>
+      {limitY != null && (
+        <g>
+          <line x1="2" x2={W + 14} y1={limitY} y2={limitY} stroke="#1A1B3A" strokeWidth="2" strokeDasharray="4 3" />
+          <path d={`M0 ${limitY - 4} L6 ${limitY} L0 ${limitY + 4} Z`} fill="#1A1B3A" />
+        </g>
+      )}
+    </svg>
+  )
+}

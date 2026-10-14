@@ -30,7 +30,7 @@ export default function AccessRequests() {
       <div className="panel overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <caption className="sr-only">Buyer access requests waiting for approval</caption>
-          <thead className="border-b border-line bg-ground"><tr>{['Name', 'Email', 'Decision'].map((h) => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+          <thead><tr className="border-b-2 border-ink/80">{['Name', 'Email', 'Decision'].map((h) => <th key={h} scope="col" className="px-4 py-3 text-[13px] font-semibold text-muted">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">
             {rows === null && !error && <tr><td colSpan={3} className="px-4 py-8 text-center text-muted">Loading…</td></tr>}
             {rows && rows.length === 0 && <tr><td colSpan={3} className="px-4 py-8 text-center text-muted">No requests are waiting.</td></tr>}
