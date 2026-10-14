@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import DataTable from '../components/DataTable'
+import Drawer from '../components/Drawer'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
@@ -85,9 +86,9 @@ export default function Farmers() {
       <Notice>{pageError || error}</Notice>
 
       {form && (
-        <form onSubmit={save} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-2" aria-label={form.farmer_id ? 'Edit farmer' : 'Register farmer'}>
-          <h2 className="text-lg font-semibold sm:col-span-2">{form.farmer_id ? 'Edit farmer' : 'Register a farmer'}</h2>
-          {formError && <div className="sm:col-span-2"><Notice>{formError}</Notice></div>}
+        <Drawer title={form.farmer_id ? 'Edit farmer' : 'Register a farmer'} subtitle="Farmers receive alerts by SMS and never sign in." onClose={() => setForm(null)}>
+        <form onSubmit={save} noValidate className="grid gap-5" aria-label={form.farmer_id ? 'Edit farmer' : 'Register farmer'}>
+          {formError && <Notice>{formError}</Notice>}
           <Field label="Full name" name="full_name" value={form.full_name} onChange={set('full_name')} error={errors.full_name} autoComplete="off" />
           <Field label="Phone number" name="phone_number" value={form.phone_number} onChange={set('phone_number')} error={errors.phone_number} hint="Format: +211 followed by 9 digits." inputMode="tel" autoComplete="off" />
           <Field label="Message language" error={errors.preferred_language}>
@@ -98,11 +99,12 @@ export default function Farmers() {
               {(p) => <select {...p} value={form.cooperative_id} onChange={set('cooperative_id')}><option value="">Choose…</option>{(coops || []).map((c) => <option key={c.cooperative_id} value={c.cooperative_id}>{c.name}</option>)}</select>}
             </Field>
           )}
-          <div className="flex gap-3 sm:col-span-2">
+          <div className="flex gap-3">
             <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : form.farmer_id ? 'Save changes' : 'Register farmer'}</button>
             <button type="button" className="btn-quiet" onClick={() => setForm(null)}>Cancel</button>
           </div>
         </form>
+        </Drawer>
       )}
 
       <div className="mb-4 max-w-sm">

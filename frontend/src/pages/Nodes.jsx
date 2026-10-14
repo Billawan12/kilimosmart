@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { api } from '../api/client'
-import DataTable from '../components/DataTable'
+import Drawer from '../components/Drawer'
+import MoistureGauge, { moistureState } from '../components/MoistureGauge'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
 import ReadingsPanel from '../components/ReadingsPanel'
 import StatusBadge from '../components/StatusBadge'
 import { useLoad } from '../hooks/useLoad'
-import { apiErrors, when } from '../utils'
+import { ago, apiErrors } from '../utils'
 
 const UID = /^[A-Z0-9][A-Z0-9-]{2,49}$/
 const BLANK = { device_uid: '', farmer_id: '', crop_code: '' }
@@ -16,6 +17,7 @@ export default function Nodes() {
   const { data: rows, error, loading, reload } = useLoad(() => api.nodes(), [])
   const { data: farmers } = useLoad(() => api.farmers({ limit: 200 }), [])
   const { data: crops } = useLoad(() => api.crops(), [])
+  const { data: rules } = useLoad(() => api.rules(), [])
   const [form, setForm] = useState(null)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -67,66 +69,101 @@ export default function Nodes() {
     try { await navigator.clipboard.writeText(secret.node_key); setCopied(true) } catch { setCopied(false) }
   }
 
-  const latest = (r) => r.last_reading_at
-    ? `${r.last_soil_moisture_percentage}% moisture, ${r.last_ambient_temperature_c} °C (${when(r.last_reading_at)})`
-    : 'No readings yet'
-  const columns = [
-    { key: 'device_uid', label: 'Device', render: (r) => <span className="font-mono text-xs font-semibold">{r.device_uid}</span> },
-    { key: 'farmer_name', label: 'Farmer' },
-    { key: 'crop_name', label: 'Crop' },
-    { key: 'county_name', label: 'County' },
-    { key: 'last', label: 'Latest reading', render: latest },
-    { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-    { key: 'actions', label: 'Actions', render: (r) => (
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-quiet px-3 py-1" onClick={() => setViewing(viewing?.node_id === r.node_id ? null : r)}>Readings<span className="sr-only"> for {r.device_uid}</span></button>
-        <button type="button" className="btn-quiet px-3 py-1" onClick={() => act(() => api.updateNode(r.node_id, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), `${r.device_uid} is now ${r.status === 'ACTIVE' ? 'inactive' : 'active'}.`)}>{r.status === 'ACTIVE' ? 'Set inactive' : 'Set active'}<span className="sr-only"> {r.device_uid}</span></button>
-        <button type="button" className="btn-quiet px-3 py-1" onClick={() => newKey(r)}>New key<span className="sr-only"> for {r.device_uid}</span></button>
-        <button type="button" className="btn-quiet px-3 py-1 text-critical" onClick={() => window.confirm(`Delete ${r.device_uid}?`) && act(() => api.deleteNode(r.node_id), `${r.device_uid} deleted.`)}>Delete<span className="sr-only"> {r.device_uid}</span></button>
-      </div>) },
-  ]
+  const limitFor = (crop) => (rules || []).find((r) => r.crop_code === crop && r.metric === 'SOIL_MOISTURE' && r.operator === 'LT' && r.is_active && r.severity === 'CRITICAL')?.threshold ?? null
+  const SILENT_MS = 24 * 3600 * 1000
+  const silent = (n) => n.status === 'ACTIVE' && (!n.last_reading_at || Date.now() - new Date(n.last_reading_at).getTime() > SILENT_MS)
 
   return (
     <>
       <PageHeader title="Field nodes" actions={<button type="button" className="btn-primary" onClick={open}>Register node</button>}>
-        Each node belongs to one farmer and one crop, and sends readings with its own secret key.
+        Each node belongs to one farmer and one crop, and sends readings with its own secret key. Choose Readings to see its moisture and temperature history.
       </PageHeader>
       <Notice kind="ok">{note}</Notice>
       <Notice>{pageError || error}</Notice>
 
+      {loading && !rows ? <p className="text-muted">Loading…</p> : (rows || []).length === 0 ? (
+        <div className="panel px-6 py-14 text-center">
+          <p className="font-display text-xl font-bold">No field nodes yet</p>
+          <p className="mx-auto mt-2 max-w-md text-muted">A node sits in a farmer’s field and sends soil readings. Register one and it gets a secret key, shown once, for the simulator or real hardware.</p>
+          <button type="button" className="btn-primary mt-5" onClick={open}>Register the first node</button>
+        </div>
+      ) : (
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {rows.map((r, i) => {
+            const limit = limitFor(r.crop_code)
+            const st = moistureState(r.last_soil_moisture_percentage, limit)
+            const off = r.status !== 'ACTIVE'
+            return (
+              <li key={r.node_id} className={`panel flex flex-col p-5 ${off ? 'bg-ground' : ''}`}>
+                <div className="flex gap-4">
+                  <MoistureGauge value={off ? null : r.last_soil_moisture_percentage} limit={limit} delay={i * 80} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-display text-xl font-bold leading-tight">{r.crop_name}</h2>
+                      {off ? <StatusBadge value="INACTIVE" /> : silent(r) ? <StatusBadge value="WARNING" /> : null}
+                    </div>
+                    <p className="text-sm text-muted">{r.farmer_name} · {r.county_name}</p>
+                    {off ? (
+                      <p className="mt-3 text-sm text-muted">Switched off. It will not send readings until you set it active.</p>
+                    ) : r.last_reading_at ? (
+                      <>
+                        <p className="figure-num mt-3 text-[2rem] leading-none">{r.last_soil_moisture_percentage}<span className="ml-0.5 text-lg font-semibold text-muted">%</span></p>
+                        <p className={`mt-1 text-sm font-semibold ${st.key === 'low' ? 'text-critical' : st.key === 'near' ? 'text-warn' : 'text-muted'}`}>{st.word}</p>
+                        <p className="mt-2 text-sm text-muted">{r.last_ambient_temperature_c} °C · {silent(r) ? 'silent, last heard ' : ''}{ago(r.last_reading_at)}</p>
+                      </>
+                    ) : (
+                      <p className="mt-3 text-sm text-muted">No readings yet.</p>
+                    )}
+                    <p className="mt-2 font-mono text-[11px] text-muted">{r.device_uid}</p>
+                  </div>
+                </div>
+                <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
+                  <button type="button" className="btn-primary px-3 py-1.5" onClick={() => setViewing(r)}>Readings<span className="sr-only"> for {r.device_uid}</span></button>
+                  <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => act(() => api.updateNode(r.node_id, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), `${r.device_uid} is now ${r.status === 'ACTIVE' ? 'inactive' : 'active'}.`)}>{r.status === 'ACTIVE' ? 'Set inactive' : 'Set active'}<span className="sr-only"> {r.device_uid}</span></button>
+                  <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => newKey(r)}>New key<span className="sr-only"> for {r.device_uid}</span></button>
+                  <button type="button" className="btn-quiet px-3 py-1.5 text-critical" onClick={() => window.confirm(`Delete ${r.device_uid}?`) && act(() => api.deleteNode(r.node_id), `${r.device_uid} deleted.`)}>Delete<span className="sr-only"> {r.device_uid}</span></button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {viewing && (
+        <Drawer wide title={`Readings for ${viewing.device_uid}`} subtitle={`${viewing.farmer_name} · ${viewing.crop_name} · ${viewing.county_name}. These readings are simulated.`} onClose={() => setViewing(null)}>
+          <ReadingsPanel node={viewing} embedded />
+        </Drawer>
+      )}
+
+      {form && (
+        <Drawer title="Register a field node" subtitle="One node belongs to one farmer and one crop." onClose={() => setForm(null)}>
+          <form onSubmit={save} noValidate className="grid gap-5" aria-label="Register node">
+            {formError && <Notice>{formError}</Notice>}
+            <Field label="Device ID" name="device_uid" value={form.device_uid} onChange={set('device_uid')} error={errors.device_uid} hint="For example NODE-JUBA-SORG-002." autoComplete="off" />
+            <Field label="Farmer" error={errors.farmer_id}>
+              {(p) => <select {...p} value={form.farmer_id} onChange={set('farmer_id')}><option value="">Choose…</option>{(farmers || []).map((f) => <option key={f.farmer_id} value={f.farmer_id}>{f.full_name}</option>)}</select>}
+            </Field>
+            <Field label="Crop" error={errors.crop_code}>
+              {(p) => <select {...p} value={form.crop_code} onChange={set('crop_code')}><option value="">Choose…</option>{(crops || []).map((c) => <option key={c.crop_code} value={c.crop_code}>{c.crop_name}</option>)}</select>}
+            </Field>
+            <div className="flex gap-3">
+              <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Register node'}</button>
+              <button type="button" className="btn-quiet" onClick={() => setForm(null)}>Cancel</button>
+            </div>
+          </form>
+        </Drawer>
+      )}
+
       {secret && (
-        <section className="panel mb-6 border-warn p-5" aria-labelledby="key-title">
-          <h2 id="key-title" className="text-lg font-semibold">Save this key now</h2>
-          <p className="mt-1 text-sm">This is the only time the key for <strong>{secret.device_uid}</strong> is shown. The system keeps only a scrambled copy, so it cannot show it again. Put it in the simulator’s settings.</p>
-          <p className="mt-3 break-all rounded-md border border-line bg-ground p-3 font-mono text-sm" data-testid="node-key">{secret.node_key}</p>
-          <div className="mt-3 flex gap-3">
+        <Drawer locked title="Save this key now" subtitle={`The secret key for ${secret.device_uid}`} onClose={() => setSecret(null)}>
+          <p className="text-[15px] leading-relaxed">This is the only time the key is shown. The system keeps only a scrambled copy, so it cannot show it again. Put it in the simulator’s settings.</p>
+          <p className="mt-4 break-all rounded-xl border border-line bg-surface p-4 font-mono text-sm" data-testid="node-key">{secret.node_key}</p>
+          <div className="mt-4 flex gap-3">
             <button type="button" className="btn-primary" onClick={copy}>{copied ? 'Copied' : 'Copy key'}</button>
             <button type="button" className="btn-quiet" onClick={() => setSecret(null)}>I have saved it</button>
           </div>
-        </section>
+        </Drawer>
       )}
-
-      {viewing && <ReadingsPanel node={viewing} onClose={() => setViewing(null)} />}
-
-      {form && (
-        <form onSubmit={save} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-3" aria-label="Register node">
-          <h2 className="text-lg font-semibold sm:col-span-3">Register a field node</h2>
-          {formError && <div className="sm:col-span-3"><Notice>{formError}</Notice></div>}
-          <Field label="Device ID" name="device_uid" value={form.device_uid} onChange={set('device_uid')} error={errors.device_uid} hint="For example NODE-JUBA-SORG-002." autoComplete="off" />
-          <Field label="Farmer" error={errors.farmer_id}>
-            {(p) => <select {...p} value={form.farmer_id} onChange={set('farmer_id')}><option value="">Choose…</option>{(farmers || []).map((f) => <option key={f.farmer_id} value={f.farmer_id}>{f.full_name}</option>)}</select>}
-          </Field>
-          <Field label="Crop" error={errors.crop_code}>
-            {(p) => <select {...p} value={form.crop_code} onChange={set('crop_code')}><option value="">Choose…</option>{(crops || []).map((c) => <option key={c.crop_code} value={c.crop_code}>{c.crop_name}</option>)}</select>}
-          </Field>
-          <div className="flex gap-3 sm:col-span-3">
-            <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Register node'}</button>
-            <button type="button" className="btn-quiet" onClick={() => setForm(null)}>Cancel</button>
-          </div>
-        </form>
-      )}
-
-      {loading && !rows ? <p className="text-muted">Loading…</p> : <DataTable caption="Field nodes" columns={columns} rows={rows || []} rowKey={(r) => r.node_id} empty="No field nodes registered yet." />}
     </>
   )
 }

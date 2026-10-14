@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import DataTable from '../components/DataTable'
+import Drawer from '../components/Drawer'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
@@ -96,9 +97,9 @@ export default function Listings() {
       <Notice>{pageError || error}</Notice>
 
       {form && (
-        <form onSubmit={save} noValidate className="panel mb-6 grid gap-4 p-5 sm:grid-cols-2" aria-label={editing ? 'Edit listing' : 'Post listing'}>
-          <h2 className="text-lg font-semibold sm:col-span-2">{editing ? 'Edit listing' : 'Post a listing'}</h2>
-          {formError && <div className="sm:col-span-2"><Notice>{formError}</Notice></div>}
+        <Drawer title={editing ? 'Edit listing' : 'Post a listing'} subtitle="Buyers see the crop, volume, price and county. They never see a phone number." onClose={() => setForm(null)}>
+        <form onSubmit={save} noValidate className="grid gap-5" aria-label={editing ? 'Edit listing' : 'Post listing'}>
+          {formError && <Notice>{formError}</Notice>}
           <Field label="Crop" error={errors.crop_code}>
             {(p) => <select {...p} value={form.crop_code} onChange={set('crop_code')} disabled={editing}><option value="">Choose…</option>{(crops || []).map((c) => <option key={c.crop_code} value={c.crop_code}>{c.crop_name}</option>)}</select>}
           </Field>
@@ -114,11 +115,12 @@ export default function Listings() {
               {(p) => <select {...p} value={form.farmer_id} onChange={set('farmer_id')}><option value="">Whole cooperative</option>{farmerChoices.map((f) => <option key={f.farmer_id} value={f.farmer_id}>{f.full_name}</option>)}</select>}
             </Field>
           )}
-          <div className="flex gap-3 sm:col-span-2">
+          <div className="flex gap-3">
             <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Post listing'}</button>
             <button type="button" className="btn-quiet" onClick={() => setForm(null)}>Cancel</button>
           </div>
         </form>
+        </Drawer>
       )}
 
       {loading && !rows ? <p className="text-muted">Loading…</p> : (

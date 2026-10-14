@@ -86,3 +86,20 @@
 .lite *, .lite *::before, .lite *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 .lite .draw { stroke-dashoffset: 0 !important; }
 .lite .pop, .lite .reveal { opacity: 1 !important; transform: none !important; }
+
+/* Overview hero: the sun rises once when the page opens. */
+@keyframes sun-up { from { transform: translateY(70px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sun-rise { animation: sun-up 1.6s cubic-bezier(.2,.7,.2,1) both; }
+}
+/* A new alert slides into the list. */
+@keyframes slide-in { from { opacity: 0; transform: translateY(-14px); background: #E0F0F4; } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .alert-new { animation: slide-in .7s cubic-bezier(.2,.7,.2,1) both; }
+}
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-panel { animation: drawer-in .28s cubic-bezier(.2,.7,.2,1) both; }
+  .drawer-scrim { animation: fade-in .2s ease both; }
+}

@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { api } from '../api/client'
-import DataTable from '../components/DataTable'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
 import StatStrip from '../components/StatStrip'
 import StatusBadge from '../components/StatusBadge'
-import { useAuth } from '../context/AuthContext'
 import { useLoad } from '../hooks/useLoad'
 import { greeting, kg, ssp } from '../utils'
 
@@ -26,28 +24,62 @@ function Choice({ label, value, onChange, options }) {
   )
 }
 
+/** Where each seller's price sits between the cheapest and the dearest offer for this crop. */
+function PriceScale({ offers, code }) {
+  const prices = offers.map((o) => o.asking_price_ssp_per_kg)
+  const lo = Math.min(...prices), hi = Math.max(...prices)
+  if (offers.length < 2) return <p className="text-sm text-muted">One cooperative is selling this crop, so there is nothing to compare yet.</p>
+  const pos = (v) => (hi === lo ? 50 : 6 + ((v - lo) / (hi - lo)) * 88)
+  return (
+    <div>
+      <div className="flex justify-between text-sm"><span><span className="font-semibold">{ssp(lo)}</span> lowest</span><span><span className="font-semibold">{ssp(hi)}</span> highest</span></div>
+      <div className="relative mt-3 h-2 rounded-full bg-ground" role="img" aria-label={`Prices per kilogram run from ${ssp(lo)} to ${ssp(hi)} across ${offers.length} offers.`}>
+        <div className="absolute inset-y-0 rounded-full opacity-30" style={{ left: `${pos(lo)}%`, right: `${100 - pos(hi)}%`, background: colour(code) }} />
+        {offers.map((o) => (
+          <span key={o.listing_id} className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow" style={{ left: `${pos(o.asking_price_ssp_per_kg)}%`, background: colour(code) }} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function OfferCard({ o, lowest, many }) {
+  const reserved = o.status !== 'AVAILABLE'
+  const over = lowest && o.asking_price_ssp_per_kg > lowest ? Math.round((o.asking_price_ssp_per_kg / lowest - 1) * 100) : 0
+  return (
+    <li className={`panel flex flex-col p-5 ${reserved ? 'bg-ground' : ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold leading-snug">{o.cooperative_name}</p>
+          <p className="text-sm text-muted">{o.county_name}, {o.state_name}</p>
+        </div>
+        {reserved ? <StatusBadge value={o.status} /> : many && over === 0 ? <span className="shrink-0 rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-semibold text-ok">Lowest price</span> : null}
+      </div>
+      <p className="figure-num mt-5 text-[2rem] leading-none">{ssp(o.asking_price_ssp_per_kg)}<span className="ml-1 font-sans text-sm font-normal text-muted">per kg</span></p>
+      {!reserved && over > 0 && <p className="mt-1 text-sm text-muted">{over}% above the lowest price</p>}
+      <p className="mt-4 border-t border-line pt-3 text-sm"><span className="font-semibold">{kg(o.volume_kg)}</span> {reserved ? 'is reserved for another buyer' : 'available'}</p>
+    </li>
+  )
+}
+
 export default function Inventory() {
-  const { user } = useAuth()
   const [county, setCounty] = useState('')
   const [crop, setCrop] = useState('')
   const p = { county_name: county, crop_code: crop }
   const { data: rows, error, loading } = useLoad(() => api.listings(p), [county, crop])
-  const { data: summary } = useLoad(() => api.listingSummary(p), [county, crop])
   const { data: regions } = useLoad(() => api.regions(), [])
   const { data: crops } = useLoad(() => api.crops(), [])
 
-  const total = (summary || []).reduce((n, s) => n + s.total_volume_kg, 0)
-  const biggest = Math.max(1, ...(summary || []).map((s) => s.total_volume_kg))
-  const listings = (summary || []).reduce((n, s) => n + s.listing_count, 0)
-
-  const columns = [
-    { key: 'crop_name', label: 'Crop', render: (r) => <span className="inline-flex items-center gap-2 font-semibold"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: colour(r.crop_code) }} />{r.crop_name}</span> },
-    { key: 'county_name', label: 'County', render: (r) => `${r.county_name}, ${r.state_name}` },
-    { key: 'cooperative_name', label: 'Cooperative' },
-    { key: 'volume_kg', label: 'Volume', align: 'right', render: (r) => kg(r.volume_kg) },
-    { key: 'asking_price_ssp_per_kg', label: 'Price per kg', align: 'right', render: (r) => <span className="font-semibold">{ssp(r.asking_price_ssp_per_kg)}</span> },
-    { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-  ]
+  const all = rows || []
+  const open = all.filter((r) => r.status === 'AVAILABLE')
+  const total = open.reduce((n, r) => n + r.volume_kg, 0)
+  const groups = [...new Set(all.map((r) => r.crop_code))].map((code) => {
+    const list = all.filter((r) => r.crop_code === code).sort((a, b) => a.asking_price_ssp_per_kg - b.asking_price_ssp_per_kg)
+    const avail = list.filter((r) => r.status === 'AVAILABLE')
+    const vol = avail.reduce((n, r) => n + r.volume_kg, 0)
+    const avg = vol ? avail.reduce((n, r) => n + r.volume_kg * r.asking_price_ssp_per_kg, 0) / vol : 0
+    return { code, name: list[0].crop_name, list, avail, vol, avg }
+  })
 
   return (
     <>
@@ -65,37 +97,31 @@ export default function Inventory() {
         label="Market totals"
         items={[
           { label: 'Available volume', value: kg(total) },
-          { label: 'Listings', value: listings },
-          { label: 'Cooperatives selling', value: new Set((rows || []).map((r) => r.cooperative_name)).size },
+          { label: 'Offers open', value: open.length },
+          { label: 'Cooperatives selling', value: new Set(open.map((r) => r.cooperative_name)).size },
         ]}
       />
 
-      <section aria-labelledby="board" className="mt-10">
-        <h2 id="board" className="section-title">Volume and price by county and crop</h2>
-        <p className="mb-4 mt-1 text-sm text-muted">The longest bar is the largest supply on offer. The price is the average asking price, weighted by volume.</p>
-        {summary && summary.length === 0 ? (
-          <p className="panel px-5 py-10 text-center text-muted">Nothing is available for this choice right now. Try All counties or All crops.</p>
-        ) : (
-          <ul className="panel divide-y divide-line">
-            {(summary || []).map((s) => (
-              <li key={`${s.county_name}-${s.crop_code}`} className="grid items-center gap-x-6 gap-y-2 px-5 py-4 md:grid-cols-[11rem_1fr_9rem]">
-                <p className="font-display text-lg font-bold leading-tight">{s.crop_name}<span className="block font-sans text-sm font-normal text-muted">{s.county_name} · {s.listing_count} {s.listing_count === 1 ? 'listing' : 'listings'}</span></p>
-                <div className="flex items-center gap-3">
-                  <div className="h-3 flex-1 overflow-hidden rounded-full bg-ground" aria-hidden="true"><div className="h-full rounded-full" style={{ width: `${Math.max(4, (s.total_volume_kg / biggest) * 100)}%`, background: colour(s.crop_code) }} /></div>
-                  <span className="figure-num w-24 shrink-0 text-right text-lg">{kg(s.total_volume_kg)}</span>
-                </div>
-                <p className="text-sm text-muted md:text-right"><span className="figure-num text-lg text-ink">{ssp(s.average_price_ssp_per_kg)}</span> per kg</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {loading && !rows && <p className="mt-8 text-muted">Loading…</p>}
+      {rows && groups.length === 0 && <p className="panel mt-8 px-5 py-10 text-center text-muted">Nothing is for sale with this choice right now. Try All counties or All crops.</p>}
 
-      <section aria-labelledby="all" className="mt-10">
-        <h2 id="all" className="section-title mb-4">Every listing</h2>
-        {loading && !rows ? <p className="text-muted">Loading…</p> : <DataTable caption="Listings available to buyers" columns={columns} rows={rows || []} rowKey={(r) => r.listing_id} empty="No listings match your choice." />}
-      </section>
-      <p className="mt-6 text-sm text-muted">Signed in as {user.full_name}. To buy, contact the cooperative named on the listing.</p>
+      {groups.map((g) => (
+        <section key={g.code} aria-labelledby={`crop-${g.code}`} className="mt-12">
+          <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-end">
+            <div>
+              <h2 id={`crop-${g.code}`} className="section-title flex items-center gap-3"><i aria-hidden="true" className="h-3.5 w-3.5 rounded-full" style={{ background: colour(g.code) }} />{g.name}</h2>
+              <p className="mt-1 text-sm text-muted">
+                {g.vol ? <><span className="font-semibold text-ink">{kg(g.vol)}</span> available from {new Set(g.avail.map((r) => r.cooperative_name)).size} {new Set(g.avail.map((r) => r.cooperative_name)).size === 1 ? 'cooperative' : 'cooperatives'}, average {ssp(g.avg)} per kg.</> : 'Nothing is available right now.'}
+              </p>
+            </div>
+            {g.avail.length > 0 && <div className="panel px-4 py-3"><PriceScale offers={g.avail} code={g.code} /></div>}
+          </div>
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {g.list.map((o) => <OfferCard key={o.listing_id} o={o} lowest={g.avail[0]?.asking_price_ssp_per_kg} many={g.avail.length > 1} />)}
+          </ul>
+        </section>
+      ))}
+      <p className="mt-10 text-sm text-muted">To buy, contact the cooperative named on the offer.</p>
     </>
   )
 }

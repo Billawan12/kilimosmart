@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import MoistureGauge, { moistureState } from '../components/MoistureGauge'
 import Notice from '../components/Notice'
-import PageHeader from '../components/PageHeader'
+import SkyHero, { skyFor } from '../components/SkyHero'
 import PhoneScreen from '../components/PhoneScreen'
 import StatStrip from '../components/StatStrip'
 import StatusBadge from '../components/StatusBadge'
@@ -48,11 +48,38 @@ function NodeCard({ n, limit, index }) {
 export default function Dashboard() {
   const { user } = useAuth()
   const admin = user.role === 'ADMIN'
-  const { data: o, error } = useLoad(() => api.overview(), [])
-  const { data: nodes } = useLoad(() => api.nodes(), [])
+  const { data: o, error, reload: reloadOverview } = useLoad(() => api.overview(), [])
+  const { data: nodes, reload: reloadNodes } = useLoad(() => api.nodes(), [])
   const { data: rules } = useLoad(() => api.rules(), [])
   const { data: access } = useLoad(() => (admin ? api.accessRequests() : Promise.resolve([])), [admin])
   const [picked, setPicked] = useState(null)
+  const [updatedAt, setUpdatedAt] = useState(null)
+  const [fresh, setFresh] = useState(() => new Set())
+  const [announce, setAnnounce] = useState('')
+  const seen = useRef(null)
+
+  // Refresh every 30 seconds while the tab is open and visible, so the gauges and alerts stay current.
+  const refresh = () => { reloadOverview(); reloadNodes() }
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden) refresh() }, 30000)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => { if (o) setUpdatedAt(new Date()) }, [o])
+  // Alerts that were not there on the last refresh slide in and are announced to screen readers.
+  useEffect(() => {
+    if (!o) return
+    const ids = new Set(o.recent_sms.map((m) => m.sms_id))
+    if (seen.current) {
+      const added = o.recent_sms.filter((m) => !seen.current.has(m.sms_id))
+      if (added.length) {
+        setFresh(new Set(added.map((m) => m.sms_id)))
+        setAnnounce(`New alert for ${added[0].farmer_name}: ${alertTitle(added[0].body)}`)
+        setPicked(null)
+      }
+    }
+    seen.current = ids
+  }, [o])
 
   const limitFor = (crop) => (rules || []).find((r) => r.crop_code === crop && r.metric === 'SOIL_MOISTURE' && r.operator === 'LT' && r.is_active && r.severity === 'CRITICAL')?.threshold
     ?? (rules || []).find((r) => r.crop_code === crop && r.metric === 'SOIL_MOISTURE' && r.operator === 'LT' && r.is_active)?.threshold ?? null
@@ -68,19 +95,21 @@ export default function Dashboard() {
 
   const summary = !o ? 'Loading the latest readings…'
     : active === 0 ? 'No field nodes are registered yet.'
-    : low > 0 ? `${plural(low, 'field is', 'fields are')} drier than its alert limit. ${plural(o.alerts_24h, 'alert', 'alerts')} sent in the last 24 hours.`
+    : low > 0 ? `${plural(low, 'field is', 'fields are')} drier than ${low === 1 ? 'its' : 'their'} alert limit. ${plural(o.alerts_24h, 'alert', 'alerts')} sent in the last 24 hours.`
     : reporting < active ? `${plural(active - reporting, 'node has', 'nodes have')} gone quiet. Check power and connection.`
     : `All ${active} nodes are reporting and no field is below its limit.`
 
   return (
     <>
-      <PageHeader title={greeting()}>
-        {admin ? 'All cooperatives' : user.cooperative_name || 'Your cooperative'} · {today()}
-      </PageHeader>
-      <p className="-mt-3 mb-8 flex max-w-3xl items-start gap-3 text-lg font-semibold leading-snug">
-        <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${low > 0 ? 'bg-critical' : reporting < active ? 'bg-gold' : 'bg-ok'}`} />
-        {summary}
-      </p>
+      <SkyHero mode={skyFor(new Date(), new URLSearchParams(window.location.search).get('sky'))}>
+        <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-inherit sm:text-4xl">{greeting()}</h1>
+        <p className="mt-1.5 text-[15px] opacity-90">{admin ? 'All cooperatives' : user.cooperative_name || 'Your cooperative'} · {today()}</p>
+        <p className="mt-5 flex max-w-xl items-start gap-3 text-lg font-semibold leading-snug">
+          <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white/70 ${low > 0 ? 'bg-critical' : reporting < active ? 'bg-gold' : 'bg-ok'}`} />
+          {summary}
+        </p>
+      </SkyHero>
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
       <Notice>{error}</Notice>
 
       {admin && waiting > 0 && (
@@ -106,7 +135,10 @@ export default function Dashboard() {
             <h2 id="fields" className="section-title">Fields right now</h2>
             <p className="mt-1 text-sm text-muted">Soil moisture from each node. The dashed mark on the tube is where that crop’s alert limit sits. Readings are simulated.</p>
           </div>
-          <Link to="/app/nodes" className="shrink-0 text-sm font-semibold text-river underline underline-offset-4">Manage nodes</Link>
+          <div className="shrink-0 text-right text-sm">
+            <button type="button" onClick={refresh} className="font-semibold text-river underline underline-offset-4">Refresh now</button>
+            <p className="mt-0.5 text-muted">{updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+          </div>
         </div>
         {list.length === 0 ? (
           <p className="panel px-5 py-10 text-center text-muted">No field nodes yet. Register one under Field nodes and its readings will appear here.</p>
@@ -135,7 +167,7 @@ export default function Dashboard() {
                 return (
                   <li key={s.sms_id}>
                     <button type="button" aria-pressed={on} onClick={() => setPicked(s.sms_id)}
-                      className={`flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors ${on ? 'bg-river-soft shadow-[inset_4px_0_0_#0E7490]' : 'hover:bg-ground/70'}`}>
+                      className={`flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors ${fresh.has(s.sms_id) ? 'alert-new ' : ''}${on ? 'bg-river-soft shadow-[inset_4px_0_0_#0E7490]' : 'hover:bg-ground/70'}`}>
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold">{alertTitle(s.body)}</span>
                         <span className="block text-sm text-muted">{s.farmer_name} · {ago(s.created_at)}<span className="sr-only">, {when(s.created_at)}</span></span>
@@ -147,7 +179,7 @@ export default function Dashboard() {
               })}
             </ul>
           )}
-          <p className="mt-3 text-sm"><Link to="/app/sms" className="font-semibold text-river underline underline-offset-4">See every message in the SMS log</Link></p>
+          <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"><Link to="/app/sms" className="font-semibold text-river underline underline-offset-4">See every message in the SMS log</Link><Link to="/app/nodes" className="font-semibold text-river underline underline-offset-4">Manage field nodes</Link></p>
         </div>
         <div className="lg:pt-14"><PhoneScreen message={shown} /></div>
       </section>

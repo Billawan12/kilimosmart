@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 // Soil moisture drawn as a tube of water, with a notch where this crop's alert limit sits.
 // The scale runs from 0 to 60 percent. Only the notch and the number matter; the words next to the
 // gauge say the same thing, so the colour is never the only signal.
@@ -16,6 +18,9 @@ export function moistureState(value, limit) {
 export default function MoistureGauge({ value, limit, delay = 0 }) {
   const st = moistureState(value, limit)
   const level = value == null ? 0 : Math.min(1, value / MAX) * (H - 8)
+  // The water rises to its level once on arrival, then moves smoothly whenever a new reading changes it.
+  const [up, setUp] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setUp(true), 40); return () => clearTimeout(t) }, [])
   const limitY = limit == null ? null : H - 4 - Math.min(1, limit / MAX) * (H - 8)
   const id = `tube-${Math.round((value ?? 0) * 10)}-${limit ?? 'x'}-${delay}`
   return (
@@ -24,10 +29,9 @@ export default function MoistureGauge({ value, limit, delay = 0 }) {
       <rect x="8" y="2" width={W} height={H - 4} rx="15" fill="#EEF3F0" stroke="#C5D1CE" strokeWidth="1.5" />
       <g clipPath={`url(#${id})`}>
         {value != null && (
-          <g className="gauge-fill" style={{ '--d': `${delay}ms` }}>
-            <rect x="8" y={H - 2 - level} width={W} height={level + 2} fill={st.fill} />
-            <path d={`M8 ${H - 2 - level} q 8.5 -5 17 0 t 17 0 V ${H - 2 - level + 8} H8 Z`} fill={st.fill} />
-            <rect x="8" y={H - 2 - level} width="9" height={level + 2} fill="#fff" opacity=".16" />
+          <g style={{ transform: `translateY(${up ? H - 2 - level : H + 8}px)`, transition: `transform 1.3s cubic-bezier(.2,.7,.2,1) ${up ? delay : 0}ms, fill 0.6s` }}>
+            <path d={`M8 0 q8.5 -5 17 0 t17 0 V ${H + 12} H8 Z`} fill={st.fill} style={{ transition: 'fill .6s' }} />
+            <rect x="8" y="0" width="9" height={H + 12} fill="#fff" opacity=".16" />
           </g>
         )}
       </g>
