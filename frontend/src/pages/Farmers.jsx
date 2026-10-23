@@ -10,7 +10,7 @@ import { useToast } from '../components/Toast'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import { useDebounced, useLoad } from '../hooks/useLoad'
-import { apiErrors, PHONE } from '../utils'
+import { apiErrors, downloadCsv, PHONE } from '../utils'
 
 const LANG = { en: 'English', jba: 'Juba Arabic' }
 const BLANK = { full_name: '', phone_number: '+211', preferred_language: 'en', cooperative_id: '' }
@@ -119,8 +119,15 @@ export default function Farmers() {
         </Drawer>
       )}
 
-      <div className="mb-4 max-w-sm">
-        <Field label="Search by name or phone" type="search" value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" />
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="w-full max-w-sm">
+          <Field label="Search by name or phone" type="search" value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" />
+        </div>
+        <button type="button" className="btn-quiet" disabled={!rows || !rows.length}
+          onClick={() => downloadCsv('kilimosmart-farmers.csv', [
+            { label: 'Name', key: 'full_name' }, { label: 'Phone', key: 'phone_number' }, { label: 'Language', key: 'preferred_language' },
+            { label: 'County', key: 'county_name' }, { label: 'Cooperative', key: 'cooperative_name' }, { label: 'Nodes', key: 'node_count' },
+          ], rows)}>Export CSV</button>
       </div>
       {loading && !rows ? <p className="text-muted">Loading…</p> : (
         <DataTable caption="Registered farmers" columns={columns} rows={rows || []} rowKey={(r) => r.farmer_id}

@@ -147,7 +147,7 @@ export default function Layout() {
       <main id="main" className="min-w-0 flex-1">
         <OfflineBanner />
         <div className="px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto w-full max-w-[88rem]">
           <Outlet />
         </div>
         </div>

@@ -124,7 +124,7 @@ export default function Inventory() {
               {trends && <div className="panel px-4 py-3"><p className="mb-2 text-sm font-semibold">Price over time</p><PriceTrend points={trends.find((t) => t.crop_code === g.code)?.points} color={colour(g.code)} /></div>}
             </div>
           </div>
-          <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="mt-5 grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
             {g.list.map((o) => <OfferCard key={o.listing_id} o={o} lowest={g.avail[0]?.asking_price_ssp_per_kg} many={g.avail.length > 1} onAsk={setAsking} />)}
           </ul>
         </section>

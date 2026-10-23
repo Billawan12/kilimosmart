@@ -8,7 +8,7 @@ import { useToast } from '../components/Toast'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import { useLoad } from '../hooks/useLoad'
-import { apiErrors, kg, ssp, when } from '../utils'
+import { apiErrors, downloadCsv, kg, ssp, when } from '../utils'
 
 const STATUSES = ['AVAILABLE', 'RESERVED', 'SOLD', 'WITHDRAWN']
 const BLANK = { crop_code: '', volume_kg: '', asking_price_ssp_per_kg: '', farmer_id: '', cooperative_id: '' }
@@ -26,6 +26,8 @@ export default function Listings() {
   const [pageError, setPageError] = useState('')
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('ALL')
+  const [q, setQ] = useState('')
 
   const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setPageError('') }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
@@ -68,7 +70,16 @@ export default function Listings() {
     try { await fn(); toast(success); reload() } catch (err) { setPageError(err.message); reload() }
   }
 
-  const available = (rows || []).filter((r) => r.status === 'AVAILABLE')
+  const all = rows || []
+  const available = all.filter((r) => r.status === 'AVAILABLE')
+  const avgPrice = available.length ? Math.round(available.reduce((t, r) => t + r.asking_price_ssp_per_kg * r.volume_kg, 0) / Math.max(1, available.reduce((t, r) => t + r.volume_kg, 0))) : null
+  const needle = q.trim().toLowerCase()
+  const shown = all.filter((r) => (status === 'ALL' || r.status === status) &&
+    (!needle || [r.crop_name, r.county_name, r.farmer_name].some((x) => String(x || '').toLowerCase().includes(needle))))
+  const exportCsv = () => downloadCsv('kilimosmart-listings.csv', [
+    { label: 'Crop', key: 'crop_name' }, { label: 'County', key: 'county_name' }, { label: 'Farmer', value: (r) => r.farmer_name || 'Whole cooperative' },
+    { label: 'Volume (kg)', key: 'volume_kg' }, { label: 'Price (SSP per kg)', key: 'asking_price_ssp_per_kg' }, { label: 'Status', key: 'status' }, { label: 'Posted', value: (r) => r.created_at },
+  ], shown)
   const columns = [
     { key: 'crop_name', label: 'Crop', render: (r) => <span className="font-semibold">{r.crop_name}</span> },
     { key: 'county_name', label: 'County' },
@@ -123,8 +134,27 @@ export default function Listings() {
       )}
 
       {loading && !rows ? <p className="text-muted">Loading…</p> : (
-        <DataTable caption="Listings" columns={columns} rows={rows || []} rowKey={(r) => r.listing_id} empty="No listings posted yet."
+        <>
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[['Available now', kg(available.reduce((t, r) => t + r.volume_kg, 0))], ['Open offers', available.length], ['Average asking price', avgPrice === null ? '–' : ssp(avgPrice)], ['All listings', all.length]].map(([l, v]) => (
+            <div key={l} className="panel px-4 py-3"><p className="text-[13px] text-muted">{l}</p><p className="mt-0.5 font-display text-xl font-bold">{v}</p></div>
+          ))}
+        </div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+            {['ALL', ...STATUSES].map((s2) => (
+              <button key={s2} type="button" aria-pressed={status === s2} onClick={() => setStatus(s2)}
+                className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${status === s2 ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink hover:border-ink/40'}`}>
+                {s2 === 'ALL' ? 'All' : s2[0] + s2.slice(1).toLowerCase()}
+              </button>
+            ))}
+          </div>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search crop, county or farmer" aria-label="Search listings" className="input min-w-0 flex-1 sm:max-w-xs" />
+          <button type="button" className="btn-quiet ml-auto" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
+        </div>
+        <DataTable caption="Listings" columns={columns} rows={shown} rowKey={(r) => r.listing_id} empty={all.length ? 'No listings match this filter.' : 'No listings posted yet.'} summary={rows && `Available now: ${kg(available.reduce((s, r) => s + r.volume_kg, 0))}`}
           footer={rows && rows.length > 0 && <tr><td className="px-4 py-3" colSpan={3}>Available now</td><td className="px-4 py-3 text-right">{kg(available.reduce((s, r) => s + r.volume_kg, 0))}</td><td colSpan={4} /></tr>} />
+        </>
       )}
     </>
   )

@@ -97,7 +97,7 @@ export default function Nodes() {
           <button type="button" className="btn-primary mt-5" onClick={open}>Register the first node</button>
         </div>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))]">
           {rows.map((r, i) => {
             const limit = limitFor(r.crop_code)
             const st = moistureState(r.last_soil_moisture_percentage, limit)

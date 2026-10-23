@@ -148,7 +148,7 @@ export default function Dashboard() {
           counties.map((c) => (
             <div key={c} className="mb-6">
               {admin && <h3 className="mb-2 text-sm font-semibold text-muted">{c} County</h3>}
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))]">
                 {list.filter((n) => n.county_name === c).map((n, i) => <NodeCard key={n.node_id} n={n} limit={limitFor(n.crop_code)} index={i} stamp={updatedAt?.getTime()} />)}
               </div>
             </div>
