@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, getToken, setToken } from '../api/client'
+import { forgetSavedData } from '../offline'
 
 const AuthContext = createContext(null)
 
@@ -18,12 +19,14 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password) => {
     const result = await api.login(email, password)
+    forgetSavedData()
     setToken(result.access_token)
     setUser(result.user)
     return result.user
   }, [])
 
   const logout = useCallback(() => {
+    forgetSavedData()
     setToken(null)
     setUser(null)
   }, [])

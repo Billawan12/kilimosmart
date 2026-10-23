@@ -4,6 +4,8 @@ import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import Dashboard from './pages/Dashboard'
 import Farmers from './pages/Farmers'
+import AuditTrail from './pages/AuditTrail'
+import Inquiries from './pages/Inquiries'
 import Inventory from './pages/Inventory'
 import Listings from './pages/Listings'
 import Login from './pages/Login'
@@ -26,6 +28,7 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<Layout />}>
+          <Route path="inquiries" element={<Inquiries />} />
           <Route element={<ProtectedRoute roles={STAFF} />}>
             <Route index element={<Dashboard />} />
             <Route path="farmers" element={<Farmers />} />
@@ -41,6 +44,7 @@ export default function App() {
           <Route element={<ProtectedRoute roles={['ADMIN']} />}>
             <Route path="access" element={<AccessRequests />} />
             <Route path="rejections" element={<RejectedReadings />} />
+            <Route path="audit" element={<AuditTrail />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Route>

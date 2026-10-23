@@ -1,7 +1,7 @@
 import { when } from '../utils'
 
 /** The farmer's basic phone, showing the alert exactly as sent. Same look as the phone on the landing page. */
-export default function PhoneScreen({ message }) {
+export default function PhoneScreen({ message, caption }) {
   return (
     <figure className="m-0 mx-auto w-full max-w-[17rem]">
       <div className="rounded-[2rem] border-2 border-[#0f1027] bg-[#24243c] px-3 pb-5 pt-4 shadow-lift">
@@ -23,7 +23,7 @@ export default function PhoneScreen({ message }) {
         </div>
         <div aria-hidden="true" className="mt-4 grid grid-cols-3 gap-2">{Array.from({ length: 6 }).map((_, i) => <i key={i} className="h-3 rounded-full bg-[#34344f]" />)}</div>
       </div>
-      {message && <figcaption className="mt-3 text-center text-sm text-muted">Sent to {message.farmer_name} · {message.status.toLowerCase()}</figcaption>}
+      {message && <figcaption className="mt-3 text-center text-sm text-muted">{caption ?? `Sent to ${message.farmer_name} · ${message.status.toLowerCase()}`}</figcaption>}
     </figure>
   )
 }

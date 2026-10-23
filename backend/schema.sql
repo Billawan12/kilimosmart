@@ -155,3 +155,30 @@ CREATE TABLE IF NOT EXISTS ingest_rejections (
     reason       TEXT NOT NULL,
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 14. A buyer asking a cooperative about one listing --------------------------
+-- The cooperative sees the buyer's name and email (to reply). Buyers never see farmers.
+CREATE TABLE IF NOT EXISTS buyer_inquiries (
+    inquiry_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    listing_id    INTEGER NOT NULL,
+    buyer_user_id INTEGER NOT NULL,
+    volume_kg     REAL CHECK (volume_kg IS NULL OR volume_kg > 0),
+    message       TEXT NOT NULL CHECK (length(message) BETWEEN 1 AND 500),
+    status        TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'HANDLED')),
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (listing_id)    REFERENCES market_listings(listing_id),
+    FOREIGN KEY (buyer_user_id) REFERENCES users(user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_inquiries_listing ON buyer_inquiries (listing_id);
+CREATE INDEX IF NOT EXISTS idx_inquiries_buyer ON buyer_inquiries (buyer_user_id);
+
+-- 15. Security and operations events an administrator can review ---------------
+-- Written from the "kilimosmart.security" logger. Never holds passwords, tokens or node keys.
+CREATE TABLE IF NOT EXISTS audit_log (
+    audit_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    level      TEXT NOT NULL CHECK (level IN ('INFO', 'WARNING')),
+    action     TEXT NOT NULL,
+    detail     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_audit_time ON audit_log (audit_id DESC);

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api/client'
+import InquiryDrawer from '../components/InquiryDrawer'
 import Notice from '../components/Notice'
+import PriceTrend from '../components/PriceTrend'
 import PageHeader from '../components/PageHeader'
 import StatStrip from '../components/StatStrip'
 import StatusBadge from '../components/StatusBadge'
@@ -43,7 +45,7 @@ function PriceScale({ offers, code }) {
   )
 }
 
-function OfferCard({ o, lowest, many }) {
+function OfferCard({ o, lowest, many, onAsk }) {
   const reserved = o.status !== 'AVAILABLE'
   const over = lowest && o.asking_price_ssp_per_kg > lowest ? Math.round((o.asking_price_ssp_per_kg / lowest - 1) * 100) : 0
   return (
@@ -58,6 +60,7 @@ function OfferCard({ o, lowest, many }) {
       <p className="figure-num mt-5 text-[2rem] leading-none">{ssp(o.asking_price_ssp_per_kg)}<span className="ml-1 font-sans text-sm font-normal text-muted">per kg</span></p>
       {!reserved && over > 0 && <p className="mt-1 text-sm text-muted">{over}% above the lowest price</p>}
       <p className="mt-4 border-t border-line pt-3 text-sm"><span className="font-semibold">{kg(o.volume_kg)}</span> {reserved ? 'is reserved for another buyer' : 'available'}</p>
+      {!reserved && <button type="button" className="btn-primary mt-4 self-start px-4 py-2" onClick={() => onAsk(o)}>Ask about this<span className="sr-only"> offer from {o.cooperative_name}</span></button>}
     </li>
   )
 }
@@ -69,6 +72,8 @@ export default function Inventory() {
   const { data: rows, error, loading } = useLoad(() => api.listings(p), [county, crop])
   const { data: regions } = useLoad(() => api.regions(), [])
   const { data: crops } = useLoad(() => api.crops(), [])
+  const { data: trends } = useLoad(() => api.priceTrend({ days: 90 }), [])
+  const [asking, setAsking] = useState(null)
 
   const all = rows || []
   const open = all.filter((r) => r.status === 'AVAILABLE')
@@ -107,21 +112,25 @@ export default function Inventory() {
 
       {groups.map((g) => (
         <section key={g.code} aria-labelledby={`crop-${g.code}`} className="mt-12">
-          <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-end">
+          <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
             <div>
               <h2 id={`crop-${g.code}`} className="section-title flex items-center gap-3"><i aria-hidden="true" className="h-3.5 w-3.5 rounded-full" style={{ background: colour(g.code) }} />{g.name}</h2>
               <p className="mt-1 text-sm text-muted">
                 {g.vol ? <><span className="font-semibold text-ink">{kg(g.vol)}</span> available from {new Set(g.avail.map((r) => r.cooperative_name)).size} {new Set(g.avail.map((r) => r.cooperative_name)).size === 1 ? 'cooperative' : 'cooperatives'}, average {ssp(g.avg)} per kg.</> : 'Nothing is available right now.'}
               </p>
             </div>
-            {g.avail.length > 0 && <div className="panel px-4 py-3"><PriceScale offers={g.avail} code={g.code} /></div>}
+            <div className="grid gap-3">
+              {g.avail.length > 0 && <div className="panel px-4 py-3"><PriceScale offers={g.avail} code={g.code} /></div>}
+              {trends && <div className="panel px-4 py-3"><p className="mb-2 text-sm font-semibold">Price over time</p><PriceTrend points={trends.find((t) => t.crop_code === g.code)?.points} color={colour(g.code)} /></div>}
+            </div>
           </div>
           <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {g.list.map((o) => <OfferCard key={o.listing_id} o={o} lowest={g.avail[0]?.asking_price_ssp_per_kg} many={g.avail.length > 1} />)}
+            {g.list.map((o) => <OfferCard key={o.listing_id} o={o} lowest={g.avail[0]?.asking_price_ssp_per_kg} many={g.avail.length > 1} onAsk={setAsking} />)}
           </ul>
         </section>
       ))}
-      <p className="mt-10 text-sm text-muted">To buy, contact the cooperative named on the offer.</p>
+      <p className="mt-10 text-sm text-muted">Use “Ask about this” to send the cooperative a question. It replies to you by email.</p>
+      {asking && <InquiryDrawer offer={asking} onClose={() => setAsking(null)} />}
     </>
   )
 }

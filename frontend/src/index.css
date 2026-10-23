@@ -103,3 +103,17 @@
   .drawer-panel { animation: drawer-in .28s cubic-bezier(.2,.7,.2,1) both; }
   .drawer-scrim { animation: fade-in .2s ease both; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .toast-in { animation: toast-in .22s ease-out; }
+}
+
+/* Printing: reports and the SMS log should come out as clean paper, without the app chrome. */
+@media print {
+  aside, #sidebar, .no-print, .sticky { display: none !important; }
+  body, main { background: #fff !important; }
+  main { padding: 0 !important; }
+  .panel { box-shadow: none !important; break-inside: avoid; }
+  a { text-decoration: none !important; color: inherit !important; }
+}

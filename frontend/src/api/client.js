@@ -72,12 +72,20 @@ export const api = {
   deleteNode: (id) => request(`/api/v1/nodes/${id}`, j('DELETE')),
   nodeReadings: (id, p) => request(`/api/v1/nodes/${id}/readings${qs(p)}`),
   rejections: () => request('/api/v1/rejections'),
+  drillScenarios: () => request('/api/v1/nodes/drill/scenarios'),
+  drill: (id, scenario) => request(`/api/v1/nodes/${id}/drill`, j('POST', { scenario })),
 
   listings: (p) => request(`/api/v1/listings${qs(p)}`),
   listingSummary: (p) => request(`/api/v1/listings/summary${qs(p)}`),
   createListing: (b) => request('/api/v1/listings', j('POST', b)),
   updateListing: (id, b) => request(`/api/v1/listings/${id}`, j('PATCH', b)),
   deleteListing: (id) => request(`/api/v1/listings/${id}`, j('DELETE')),
+
+  priceTrend: (p) => request(`/api/v1/listings/price-trend${qs(p)}`),
+  inquire: (listingId, b) => request(`/api/v1/listings/${listingId}/inquiries`, j('POST', b)),
+  inquiries: () => request('/api/v1/inquiries'),
+  updateInquiry: (id, status) => request(`/api/v1/inquiries/${id}`, j('PATCH', { status })),
+  audit: (p) => request(`/api/v1/admin/audit${qs(p)}`),
 
   rules: () => request('/api/v1/rules'),
   templates: () => request('/api/v1/rules/templates'),

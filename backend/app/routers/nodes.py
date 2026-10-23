@@ -1,17 +1,28 @@
+import logging
 import sqlite3
+from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
+from pydantic import BaseModel, ConfigDict
+
+from app.config import get_settings
 from app.database import get_db
 from app.errors import FieldError
 from app.schemas.node import NodeCreatedOut, NodeIn, NodeKeyOut, NodeOut, NodePatch, ReadingOut
 from app.schemas.user import UserOut
 from app.security.node_keys import generate_node_key, hash_node_key
 from app.services.auth_service import require_role
+from app.routers.telemetry import store_reading
+from app.services.drill import SCENARIOS, drill_values
+from app.services.rules_engine import OPS, VALUE_COLUMN
 from app.services.scope import crop_id_for
+from app.services.sms import SmsProvider, get_sms_provider
 
 router = APIRouter(prefix="/api/v1/nodes", tags=["nodes"])
 STAFF = require_role("OPERATOR", "ADMIN")
+audit = logging.getLogger("kilimosmart.security")
 
 _SELECT = """
 SELECT n.node_id, n.device_uid, n.farmer_id, f.full_name AS farmer_name, f.cooperative_id, g.county_name,
@@ -90,6 +101,7 @@ def rotate_key(node_id: int, conn: sqlite3.Connection = Depends(get_db), user: U
     key = generate_node_key()
     conn.execute("UPDATE sensor_nodes SET node_key_hash = ? WHERE node_id = ?", (hash_node_key(key), node_id))
     conn.commit()
+    audit.info("node_key_rotated node=%s by_user=%s", node["device_uid"], user.user_id)
     return {"node_id": node_id, "device_uid": node["device_uid"], "node_key": key}
 
 
@@ -112,3 +124,40 @@ def node_readings(node_id: int, limit: int = Query(100, ge=1, le=1000), conn: sq
         (node_id, limit),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+class DrillIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scenario: Literal["NORMAL", "DRY_SPELL", "HEAT_WAVE", "LOW_NUTRIENTS"]
+
+
+@router.get("/drill/scenarios")
+def drill_scenarios(_: UserOut = Depends(STAFF)):
+    return [{"scenario": k, "description": v} for k, v in SCENARIOS.items()]
+
+
+@router.post("/{node_id}/drill", status_code=status.HTTP_201_CREATED)
+def run_drill(node_id: int, body: DrillIn, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF),
+              provider: SmsProvider = Depends(get_sms_provider)):
+    """Send one simulated reading for this node through the real pipeline and report what happened."""
+    node = _in_scope(conn, user, node_id)
+    if node["status"] != "ACTIVE":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This node is switched off. Set it active before running a drill.")
+    crop_id = crop_id_for(conn, node["crop_code"])
+    soil, temp, index = drill_values(conn, crop_id, body.scenario)
+    stamp = datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if conn.execute("SELECT 1 FROM telemetry_readings WHERE node_id = ? AND recorded_at = ?", (node_id, stamp)).fetchone():
+        raise HTTPException(status.HTTP_409_CONFLICT, "A reading for this second already exists. Wait a moment and run it again.")
+    result = store_reading(conn, node_id, soil, temp, index, stamp, provider, get_settings())
+    sent = []
+    for a in result["alerts"]:
+        row = conn.execute("SELECT phone_number, body, status FROM sms_messages WHERE sms_id = ?", (a["sms_id"],)).fetchone()
+        sent.append({**a, "body": row["body"], "phone_number": row["phone_number"]})
+    # Rules the reading broke that sent nothing because the same rule already texted this farmer recently.
+    values = {"SOIL_MOISTURE": soil, "TEMPERATURE": temp, "AGRONOMIC_INDEX": index}
+    fired = {a["rule_id"] for a in result["alerts"]}
+    held = sum(1 for r in conn.execute("SELECT rule_id, metric, operator, threshold FROM alert_rules WHERE crop_id = ? AND is_active = 1", (crop_id,))
+               if r["rule_id"] not in fired and OPS[r["operator"]](values[r["metric"]], r["threshold"]))
+    audit.info("drill_run node=%s scenario=%s by_user=%s alerts=%s held_back=%s", node["device_uid"], body.scenario, user.user_id, len(sent), held)
+    return {"scenario": body.scenario, "reading_id": result["reading_id"], "recorded_at": stamp, "soil_moisture_percentage": soil,
+            "ambient_temperature_c": temp, "agronomic_index": index, "alerts": sent, "held_back_by_cooldown": held}

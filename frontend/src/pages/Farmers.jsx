@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import DataTable from '../components/DataTable'
 import Drawer from '../components/Drawer'
 import Field from '../components/Field'
+import FarmerProfile from '../components/FarmerProfile'
 import Notice from '../components/Notice'
+import { useToast } from '../components/Toast'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import { useDebounced, useLoad } from '../hooks/useLoad'
@@ -15,7 +18,9 @@ const BLANK = { full_name: '', phone_number: '+211', preferred_language: 'en', c
 export default function Farmers() {
   const { user } = useAuth()
   const admin = user.role === 'ADMIN'
+  const [params, setParams] = useSearchParams()
   const [term, setTerm] = useState('')
+  const [viewing, setViewing] = useState(null)
   const search = useDebounced(term)
   const { data: rows, error, loading, reload } = useLoad(() => api.farmers({ search }), [search])
   const { data: coops } = useLoad(() => (admin ? api.cooperatives() : Promise.resolve([])), [admin])
@@ -23,10 +28,17 @@ export default function Farmers() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [pageError, setPageError] = useState('')
-  const [note, setNote] = useState('')
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
 
-  const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setNote(''); setPageError('') }
+  // A link such as /app/farmers?farmer=3 (from the search palette) opens that farmer's profile.
+  const wanted = Number(params.get('farmer')) || null
+  useEffect(() => {
+    if (wanted && rows) { const f = rows.find((r) => r.farmer_id === wanted); if (f) setViewing(f) }
+  }, [wanted, rows])
+  const closeProfile = () => { setViewing(null); if (params.get('farmer')) { params.delete('farmer'); setParams(params, { replace: true }) } }
+
+  const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setPageError('') }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
   function check() {
@@ -48,7 +60,7 @@ export default function Farmers() {
       const body = { full_name: form.full_name.trim(), phone_number: form.phone_number.trim(), preferred_language: form.preferred_language }
       if (form.farmer_id) await api.updateFarmer(form.farmer_id, body)
       else await api.createFarmer({ ...body, ...(admin ? { cooperative_id: Number(form.cooperative_id) } : {}) })
-      setNote(form.farmer_id ? 'Farmer updated.' : 'Farmer registered.')
+      toast(form.farmer_id ? 'Farmer updated.' : 'Farmer registered.')
       setForm(null); reload()
     } catch (err) {
       const r = apiErrors(err)
@@ -58,13 +70,12 @@ export default function Farmers() {
   }
 
   async function remove(row) {
-    if (!window.confirm(`Delete ${row.full_name}? This cannot be undone.`)) return
-    setNote(''); setPageError('')
-    try { await api.deleteFarmer(row.farmer_id); setNote(`${row.full_name} deleted.`); reload() } catch (err) { setPageError(err.message) }
+    if (!window.confirm(`Delete ${row.full_name}? This cannot be undone.`)) return setPageError('')
+    try { await api.deleteFarmer(row.farmer_id); toast(`${row.full_name} deleted.`); reload() } catch (err) { setPageError(err.message) }
   }
 
   const columns = [
-    { key: 'full_name', label: 'Name', render: (r) => <span className="font-semibold">{r.full_name}</span> },
+    { key: 'full_name', label: 'Name', render: (r) => <button type="button" className="rounded font-semibold text-river underline decoration-river/30 underline-offset-4 hover:decoration-river" onClick={() => setViewing(r)}>{r.full_name}</button> },
     { key: 'phone_number', label: 'Phone' },
     { key: 'preferred_language', label: 'Language', render: (r) => LANG[r.preferred_language] || r.preferred_language },
     { key: 'county_name', label: 'County' },
@@ -82,8 +93,9 @@ export default function Farmers() {
       <PageHeader title="Farmers" actions={<button type="button" className="btn-primary" onClick={() => open()}>Register farmer</button>}>
         Farmers in your cooperative. They receive alerts by SMS and never sign in.
       </PageHeader>
-      <Notice kind="ok">{note}</Notice>
       <Notice>{pageError || error}</Notice>
+
+      {viewing && !form && <FarmerProfile farmer={viewing} onClose={closeProfile} onEdit={(f) => { setViewing(null); open({ farmer_id: f.farmer_id, full_name: f.full_name, phone_number: f.phone_number, preferred_language: f.preferred_language }) }} />}
 
       {form && (
         <Drawer title={form.farmer_id ? 'Edit farmer' : 'Register a farmer'} subtitle="Farmers receive alerts by SMS and never sign in." onClose={() => setForm(null)}>

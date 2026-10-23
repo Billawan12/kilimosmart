@@ -65,9 +65,16 @@ def _process(raw: bytes, key: str | None, conn: sqlite3.Connection, provider: Sm
     if conn.execute("SELECT 1 FROM telemetry_readings WHERE node_id = ? AND recorded_at = ?", (node["node_id"], stamp)).fetchone():
         _reject(conn, raw, "duplicate reading", 409, "A reading for this time was already received.")
 
+    return store_reading(conn, node["node_id"], reading.soil_moisture_percentage, reading.ambient_temperature_c,
+                         reading.agronomic_index, stamp, provider, settings)
+
+
+def store_reading(conn: sqlite3.Connection, node_id: int, moisture: float, temp: float, index: float, stamp: str,
+                  provider: SmsProvider, settings: Settings) -> dict:
+    """Save one checked reading, run the rules and send any SMS. Used by ingest and by the operator drill."""
     reading_id = conn.execute(
         "INSERT INTO telemetry_readings(node_id, soil_moisture_percentage, ambient_temperature_c, agronomic_index, recorded_at) VALUES (?, ?, ?, ?, ?)",
-        (node["node_id"], reading.soil_moisture_percentage, reading.ambient_temperature_c, reading.agronomic_index, stamp),
+        (node_id, moisture, temp, index, stamp),
     ).lastrowid
     conn.commit()
     alerts = queue_alerts(conn, reading_id, provider.name, settings.alert_cooldown_hours)

@@ -34,3 +34,14 @@ export function greeting(date = new Date()) {
   const h = date.getHours()
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
+
+const GSM7 = new Set('@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'.split(''))
+const GSM7_EXT = new Set('^{}\\[~]|€'.split(''))
+/** How many characters and how many billed text messages a body will take. Plain GSM text is 160 per message (153 when joined), anything else is 70 (67). */
+export function smsLength(text) {
+  const chars = [...text]
+  const plain = chars.every((c) => GSM7.has(c) || GSM7_EXT.has(c))
+  const units = plain ? chars.reduce((n, c) => n + (GSM7_EXT.has(c) ? 2 : 1), 0) : chars.length
+  const [one, many] = plain ? [160, 153] : [70, 67]
+  return { chars: chars.length, units, parts: units <= one ? 1 : Math.ceil(units / many), unicode: !plain, one }
+}

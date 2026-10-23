@@ -1,7 +1,7 @@
 import logging
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.database import get_db
 from app.schemas.user import PendingUserOut, UserOut
@@ -38,3 +38,19 @@ def reject(user_id: int, conn: sqlite3.Connection = Depends(get_db), admin: User
     conn.commit()
     audit.info("access_rejected user_id=%s by_admin=%s", user_id, admin.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/audit")
+def audit_trail(limit: int = Query(200, ge=1, le=1000), level: str | None = Query(None, pattern="^(INFO|WARNING)$"),
+                action: str | None = Query(None, max_length=60), conn: sqlite3.Connection = Depends(get_db),
+                _: UserOut = Depends(require_role("ADMIN"))):
+    """The newest security and operations events first. Details never contain passwords, tokens or node keys."""
+    where, params = [], []
+    if level:
+        where.append("level = ?")
+        params.append(level)
+    if action:
+        where.append("action = ?")
+        params.append(action)
+    sql = "SELECT audit_id, created_at, level, action, detail FROM audit_log" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY audit_id DESC LIMIT ?"
+    return [dict(r) for r in conn.execute(sql, (*params, limit)).fetchall()]

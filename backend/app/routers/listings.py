@@ -83,6 +83,30 @@ def listing_summary(
     return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
 
+@router.get("/price-trend", response_model=None)
+def price_trend(days: int = Query(90, ge=7, le=365), crop_code: str | None = Query(None, pattern=_CODE),
+                conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(ANY)):
+    """Average asking price per crop per day listings were posted (volume-weighted). Market-wide and anonymous.
+
+    Sold and withdrawn listings are included because they were real asking prices. A price that was edited
+    after posting counts at its current value, because the database keeps one row per listing.
+    """
+    where, params = ["date(l.created_at) >= date('now', ?)"], [f"-{days} days"]
+    if crop_code:
+        where.append("cr.crop_code = ?")
+        params.append(crop_code)
+    sql = ("SELECT cr.crop_code, cr.crop_name, date(l.created_at) AS day, COUNT(*) AS listings, SUM(l.volume_kg) AS volume_kg, "
+           "SUM(l.volume_kg * l.asking_price_ssp_per_kg) / SUM(l.volume_kg) AS average_price_ssp_per_kg "
+           "FROM market_listings l JOIN crops cr ON cr.crop_id = l.crop_id WHERE " + " AND ".join(where) +
+           " GROUP BY cr.crop_code, date(l.created_at) ORDER BY cr.crop_code, day")
+    out: dict[str, dict] = {}
+    for r in conn.execute(sql, params).fetchall():
+        c = out.setdefault(r["crop_code"], {"crop_code": r["crop_code"], "crop_name": r["crop_name"], "points": []})
+        c["points"].append({"day": r["day"], "listings": r["listings"], "volume_kg": r["volume_kg"],
+                            "average_price_ssp_per_kg": round(r["average_price_ssp_per_kg"], 2)})
+    return list(out.values())
+
+
 @router.post("", response_model=None, status_code=status.HTTP_201_CREATED)
 def create_listing(body: ListingIn, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
     coop = create_scope(conn, user, body.cooperative_id)
@@ -117,6 +141,8 @@ def delete_listing(listing_id: int, conn: sqlite3.Connection = Depends(get_db), 
     row = _staff_row(conn, user, listing_id)
     if row["status"] not in ("AVAILABLE", "WITHDRAWN"):
         raise HTTPException(status.HTTP_409_CONFLICT, "Reserved and sold listings are kept on record. Withdraw it first if it should come down.")
+    if conn.execute("SELECT 1 FROM buyer_inquiries WHERE listing_id = ? LIMIT 1", (listing_id,)).fetchone():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Buyers have asked about this listing, so it is kept on record. Withdraw it instead.")
     conn.execute("DELETE FROM market_listings WHERE listing_id = ?", (listing_id,))
     conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

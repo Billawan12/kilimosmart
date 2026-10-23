@@ -18,7 +18,7 @@ pytest
 
 ## Notes
 
-- `schema.sql` defines 13 tables in Third Normal Form. County is reached through `cooperatives`, never stored on farmers or listings.
+- `schema.sql` defines 15 tables in Third Normal Form. County is reached through `cooperatives`, never stored on farmers or listings.
 - Passwords use bcrypt. Node keys are long random strings, stored as SHA-256 hashes in `sensor_nodes.node_key_hash`.
 - Seed people, phone numbers and cooperatives are synthetic. The Juba Arabic template is a marked placeholder awaiting a fluent speaker.
 - Every login failure returns the same message, and unknown emails cost the same time as wrong passwords.
@@ -49,6 +49,12 @@ Operators only ever see their own cooperative's records. Administrators see ever
 | GET | `/api/v1/crops`, `/api/v1/regions` | signed in |
 | GET | `/api/v1/cooperatives` | operator, admin |
 | GET, POST, DELETE | `/api/v1/admin/access-requests...` | admin |
+| GET | `/api/v1/admin/audit` | admin |
+| POST | `/api/v1/nodes/{id}/drill`, GET `/api/v1/nodes/drill/scenarios` | operator, admin |
+| GET | `/api/v1/listings/price-trend` | operator, admin, buyer |
+| POST | `/api/v1/listings/{id}/inquiries` | buyer |
+| GET | `/api/v1/inquiries` | operator, admin, buyer (each sees their own scope) |
+| PATCH | `/api/v1/inquiries/{id}` | operator, admin |
 
 ## Validation
 
@@ -105,6 +111,14 @@ Staff only (operator or admin). Operators see their own cooperative; admins see 
 
 `days` is 1 to 365. The page is at `/app/reports`.
 
+## Drills, inquiries, audit trail and price trend (Week 12)
+
+- **Field drill.** `POST /api/v1/nodes/{id}/drill` with `{"scenario": "NORMAL" | "DRY_SPELL" | "HEAT_WAVE" | "LOW_NUTRIENTS"}` stores one simulated reading chosen from the crop's own active rules, then runs it through the same code as a real reading (rules, cooldown, SMS). The answer says what was saved, which alerts were sent, and how many were held back by the cooldown. With `SMS_PROVIDER=AFRICAS_TALKING` a drill texts the farmer's real phone, so use it only on demonstration farmers.
+- **Buyer inquiries.** A buyer asks about one available listing (`buyer_inquiries`, table 14). The cooperative sees the buyer's name and email and replies by email; the system sends no email. A buyer never sees farmers or phone numbers. At most 3 unanswered questions per buyer per listing. A listing with inquiries cannot be deleted, only withdrawn.
+- **Audit trail.** The existing `kilimosmart.security` log lines are also stored in `audit_log` (table 15) by `app/services/audit_db.py`, newest 5,000 kept, and read by admins at `GET /api/v1/admin/audit` and `/app/audit`. New events: `drill_run`, `node_key_rotated`, `rule_created`, `rule_updated`, `inquiry_sent`, `inquiry_handled`. Passwords, tokens and node keys are never written.
+- **Price trend.** `GET /api/v1/listings/price-trend?days=90` returns the volume-weighted average asking price per crop per day listings were posted, market-wide and anonymous. Sold and withdrawn listings count. A listing's price is stored once, so an edited price counts at its current value. For a demonstration chart run `python -m scripts.seed_price_history` (invented, back-dated listings; not real market data).
+- **Existing databases** gain the two new tables when the API starts (`init_schema` runs at startup and only creates what is missing), or run `python -m scripts.init_db`.
+
 ## Known gaps
 
-No email verification, so a buyer request is only checked by an administrator. `users` has no `created_at`, so the Access requests list cannot show when a request was made. Tokens cannot be revoked before they expire (24 hours), except that switching an account off stops its token working at once. The audit trail is a log, not a database table, so it is not shown in the interface.
+No email verification, so a buyer request is only checked by an administrator. `users` has no `created_at`, so the Access requests list cannot show when a request was made. Tokens cannot be revoked before they expire (24 hours), except that switching an account off stops its token working at once.

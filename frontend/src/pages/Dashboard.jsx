@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import NodeTrend from '../components/NodeTrend'
 import MoistureGauge, { moistureState } from '../components/MoistureGauge'
 import Notice from '../components/Notice'
 import SkyHero, { skyFor } from '../components/SkyHero'
@@ -17,7 +18,7 @@ const hoursSince = (ts) => (ts ? (Date.now() - new Date(ts).getTime()) / 3600000
 /** "KILIMOSMART: Soil moisture low (19.8%). Irrigate..." becomes "Soil moisture low (19.8%)". */
 const alertTitle = (body) => (body.replace(/^KILIMOSMART:\s*/, '').split(/\.\s/)[0] || body).replace(/\.$/, '')
 
-function NodeCard({ n, limit, index }) {
+function NodeCard({ n, limit, index, stamp }) {
   const silent = n.status === 'ACTIVE' && hoursSince(n.last_reading_at) > SILENT_HOURS
   const st = moistureState(n.last_soil_moisture_percentage, limit)
   const tone = st.key === 'low' ? 'text-critical' : st.key === 'near' ? 'text-warn' : 'text-muted'
@@ -40,6 +41,7 @@ function NodeCard({ n, limit, index }) {
           <p className="mt-3 text-sm text-muted">This node has not sent a reading yet.</p>
         )}
         <p className="mt-2 font-mono text-[11px] text-muted">{n.device_uid}</p>
+        {n.last_reading_at && <NodeTrend nodeId={n.node_id} limit={limit} stamp={stamp} />}
       </div>
     </article>
   )
@@ -147,7 +149,7 @@ export default function Dashboard() {
             <div key={c} className="mb-6">
               {admin && <h3 className="mb-2 text-sm font-semibold text-muted">{c} County</h3>}
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {list.filter((n) => n.county_name === c).map((n, i) => <NodeCard key={n.node_id} n={n} limit={limitFor(n.crop_code)} index={i} />)}
+                {list.filter((n) => n.county_name === c).map((n, i) => <NodeCard key={n.node_id} n={n} limit={limitFor(n.crop_code)} index={i} stamp={updatedAt?.getTime()} />)}
               </div>
             </div>
           ))

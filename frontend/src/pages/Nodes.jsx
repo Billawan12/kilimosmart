@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import Drawer from '../components/Drawer'
+import DrillPanel from '../components/DrillPanel'
+import NodeTrend from '../components/NodeTrend'
 import MoistureGauge, { moistureState } from '../components/MoistureGauge'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
+import { useToast } from '../components/Toast'
 import PageHeader from '../components/PageHeader'
 import ReadingsPanel from '../components/ReadingsPanel'
 import StatusBadge from '../components/StatusBadge'
@@ -22,14 +26,21 @@ export default function Nodes() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [pageError, setPageError] = useState('')
-  const [note, setNote] = useState('')
+  const toast = useToast()
   const [secret, setSecret] = useState(null)
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [viewing, setViewing] = useState(null)
+  const [drilling, setDrilling] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const wantedNode = Number(params.get('node')) || null
+  useEffect(() => {
+    if (wantedNode && rows) { const n = rows.find((r) => r.node_id === wantedNode); if (n) setViewing(n); params.delete('node'); setParams(params, { replace: true }) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedNode, rows])
 
   const set = (k) => (e) => setForm({ ...form, [k]: k === 'device_uid' ? e.target.value.toUpperCase() : e.target.value })
-  const open = () => { setForm({ ...BLANK }); setErrors({}); setFormError(''); setNote(''); setPageError('') }
+  const open = () => { setForm({ ...BLANK }); setErrors({}); setFormError(''); setPageError('') }
 
   function check() {
     const e = {}
@@ -56,9 +67,8 @@ export default function Nodes() {
     setBusy(false)
   }
 
-  async function act(fn, success) {
-    setNote(''); setPageError('')
-    try { const r = await fn(); if (success) setNote(success); reload(); return r } catch (err) { setPageError(err.message) }
+  async function act(fn, success) { setPageError('')
+    try { const r = await fn(); if (success) toast(success); reload(); return r } catch (err) { setPageError(err.message) }
   }
   async function newKey(row) {
     if (!window.confirm(`Make a new key for ${row.device_uid}? The old key stops working at once.`)) return
@@ -78,7 +88,6 @@ export default function Nodes() {
       <PageHeader title="Field nodes" actions={<button type="button" className="btn-primary" onClick={open}>Register node</button>}>
         Each node belongs to one farmer and one crop, and sends readings with its own secret key. Choose Readings to see its moisture and temperature history.
       </PageHeader>
-      <Notice kind="ok">{note}</Notice>
       <Notice>{pageError || error}</Notice>
 
       {loading && !rows ? <p className="text-muted">Loading…</p> : (rows || []).length === 0 ? (
@@ -115,10 +124,12 @@ export default function Nodes() {
                       <p className="mt-3 text-sm text-muted">No readings yet.</p>
                     )}
                     <p className="mt-2 font-mono text-[11px] text-muted">{r.device_uid}</p>
+                    {!off && r.last_reading_at && <NodeTrend nodeId={r.node_id} limit={limit} />}
                   </div>
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
                   <button type="button" className="btn-primary px-3 py-1.5" onClick={() => setViewing(r)}>Readings<span className="sr-only"> for {r.device_uid}</span></button>
+                  {!off && <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => setDrilling(r)}>Run a drill<span className="sr-only"> on {r.device_uid}</span></button>}
                   <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => act(() => api.updateNode(r.node_id, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), `${r.device_uid} is now ${r.status === 'ACTIVE' ? 'inactive' : 'active'}.`)}>{r.status === 'ACTIVE' ? 'Set inactive' : 'Set active'}<span className="sr-only"> {r.device_uid}</span></button>
                   <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => newKey(r)}>New key<span className="sr-only"> for {r.device_uid}</span></button>
                   <button type="button" className="btn-quiet px-3 py-1.5 text-critical" onClick={() => window.confirm(`Delete ${r.device_uid}?`) && act(() => api.deleteNode(r.node_id), `${r.device_uid} deleted.`)}>Delete<span className="sr-only"> {r.device_uid}</span></button>
@@ -128,6 +139,8 @@ export default function Nodes() {
           })}
         </ul>
       )}
+
+      {drilling && <DrillPanel node={drilling} onClose={() => setDrilling(null)} onDone={reload} />}
 
       {viewing && (
         <Drawer wide title={`Readings for ${viewing.device_uid}`} subtitle={`${viewing.farmer_name} · ${viewing.crop_name} · ${viewing.county_name}. These readings are simulated.`} onClose={() => setViewing(null)}>

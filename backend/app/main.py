@@ -1,4 +1,6 @@
 """KilimoSmart API. Telemetry in this project is SIMULATED (see docs)."""
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -10,16 +12,32 @@ from fastapi.responses import JSONResponse
 from app.security.headers import SecurityHeadersMiddleware
 from app.security.rate_limit import SlidingWindowLimiter
 from app.errors import FieldError, ValidationFailed, friendly
-from app.routers import admin, auth, farmers, listings, monitoring, nodes, reference, reports, rules, telemetry
+from app.database import connect, init_schema
+from app.routers import admin, auth, farmers, inquiries, listings, monitoring, nodes, reference, reports, rules, telemetry
+from app.services import audit_db
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Adds any table a newer version needs to an older database when the server starts. Safe to repeat.
+    c = connect()
+    try:
+        init_schema(c)
+    finally:
+        c.close()
+    yield
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
+        lifespan=lifespan,
         title="KilimoSmart API",
         version="0.1.0",
         description="SMS-first advisory and cooperative market aggregation. Simulated telemetry.",
     )
     cfg = get_settings()
+    audit_db.install()
+
     window = cfg.login_window_minutes * 60
     # One set of counters per app instance, so every test (and every server process) starts clean.
     app.state.login_account_limiter = SlidingWindowLimiter(cfg.login_max_failures, window)
@@ -55,7 +73,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": exc.fields})
 
     for r in (telemetry.router, auth.router, admin.router, farmers.router, nodes.router, listings.router, rules.router,
-              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router, reports.router):
+              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router, reports.router, inquiries.router):
         app.include_router(r)
     return app
 

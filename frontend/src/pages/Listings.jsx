@@ -4,6 +4,7 @@ import DataTable from '../components/DataTable'
 import Drawer from '../components/Drawer'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
+import { useToast } from '../components/Toast'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import { useLoad } from '../hooks/useLoad'
@@ -23,10 +24,10 @@ export default function Listings() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [pageError, setPageError] = useState('')
-  const [note, setNote] = useState('')
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
 
-  const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setNote(''); setPageError('') }
+  const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setPageError('') }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const editing = form && form.listing_id
   const farmerChoices = (farmers || []).filter((f) => !admin || !form?.cooperative_id || f.cooperative_id === Number(form.cooperative_id))
@@ -54,7 +55,7 @@ export default function Listings() {
       const body = { volume_kg: Number(form.volume_kg), asking_price_ssp_per_kg: Number(form.asking_price_ssp_per_kg) }
       if (editing) await api.updateListing(form.listing_id, body)
       else await api.createListing({ ...body, crop_code: form.crop_code, ...(form.farmer_id ? { farmer_id: Number(form.farmer_id) } : {}), ...(admin ? { cooperative_id: Number(form.cooperative_id) } : {}) })
-      setNote(editing ? 'Listing updated.' : 'Listing posted.')
+      toast(editing ? 'Listing updated.' : 'Listing posted.')
       setForm(null); reload()
     } catch (err) {
       const r = apiErrors(err)
@@ -63,9 +64,8 @@ export default function Listings() {
     setBusy(false)
   }
 
-  async function act(fn, success) {
-    setNote(''); setPageError('')
-    try { await fn(); setNote(success); reload() } catch (err) { setPageError(err.message); reload() }
+  async function act(fn, success) { setPageError('')
+    try { await fn(); toast(success); reload() } catch (err) { setPageError(err.message); reload() }
   }
 
   const available = (rows || []).filter((r) => r.status === 'AVAILABLE')
@@ -93,7 +93,6 @@ export default function Listings() {
       <PageHeader title="Listings" actions={<button type="button" className="btn-primary" onClick={() => open()}>Post listing</button>}>
         Crops your cooperative offers to buyers. Buyers see crop, volume, price and county, never farmers’ phone numbers.
       </PageHeader>
-      <Notice kind="ok">{note}</Notice>
       <Notice>{pageError || error}</Notice>
 
       {form && (

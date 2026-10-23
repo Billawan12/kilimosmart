@@ -12,12 +12,18 @@ import '@fontsource/fraunces/latin-700-italic.css'
 import './index.css'
 import App from './App'
 import { AuthProvider } from './context/AuthContext'
+import { ToastProvider } from './components/Toast'
+import { registerOffline } from './offline'
+
+registerOffline()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,

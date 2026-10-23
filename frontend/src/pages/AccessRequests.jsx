@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import PageHeader from '../components/PageHeader'
+import { useToast } from '../components/Toast'
 
 export default function AccessRequests() {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
-  const [note, setNote] = useState('')
+  const toast = useToast()
 
   const load = useCallback(() => api.accessRequests().then(setRows).catch((e) => setError(e.message)), [])
   useEffect(() => { load() }, [load])
 
   async function act(row, kind) {
-    setBusyId(row.user_id); setError(''); setNote('')
+    setBusyId(row.user_id); setError('');
     try {
       if (kind === 'approve') await api.approveRequest(row.user_id)
       else await api.rejectRequest(row.user_id)
-      setNote(kind === 'approve' ? `${row.full_name} can now sign in.` : `Request from ${row.full_name} removed.`)
+      toast(kind === 'approve' ? `${row.full_name} can now sign in.` : `Request from ${row.full_name} removed.`)
       await load()
     } catch (e) { setError(e.message) }
     setBusyId(null)
@@ -26,7 +27,6 @@ export default function AccessRequests() {
     <>
       <PageHeader title="Access requests">Buyers who asked for an account. Approve to let them sign in, or reject to remove the request.</PageHeader>
       {error && <p role="alert" className="mb-4 rounded-md border border-critical/40 bg-critical-soft px-3 py-2 text-sm font-semibold text-critical">{error}</p>}
-      {note && <p role="status" className="mb-4 rounded-md border border-ok/40 bg-ok-soft px-3 py-2 text-sm font-semibold text-ok">{note}</p>}
       <div className="panel overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <caption className="sr-only">Buyer access requests waiting for approval</caption>
