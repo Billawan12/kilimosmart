@@ -94,6 +94,18 @@ export const api = {
 
   sms: (p) => request(`/api/v1/sms${qs(p)}`),
 
+  seasonTasks: (p) => request(`/api/v1/season-tasks${qs(p)}`),
+  createTask: (b) => request('/api/v1/season-tasks', j('POST', b)),
+  updateTask: (id, b) => request(`/api/v1/season-tasks/${id}`, j('PATCH', b)),
+  deleteTask: (id) => request(`/api/v1/season-tasks/${id}`, j('DELETE')),
+  taskRecipients: (id) => request(`/api/v1/season-tasks/${id}/recipients`),
+  sendTask: (id) => request(`/api/v1/season-tasks/${id}/send`, j('POST')),
+  questions: (p) => request(`/api/v1/questions${qs(p)}`),
+  logQuestion: (b) => request('/api/v1/questions', j('POST', b)),
+  answerQuestion: (id, answer) => request(`/api/v1/questions/${id}/answer`, j('POST', { answer })),
+  pulse: () => request('/api/v1/pulse'),
+  assistant: (message) => request('/api/v1/assistant', j('POST', { message })),
+
   reportSummary: (p) => request(`/api/v1/reports/summary${qs(p)}`),
 }
 

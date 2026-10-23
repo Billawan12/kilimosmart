@@ -4,18 +4,22 @@ import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import CommandPalette from './CommandPalette'
 import Icon from './Icon'
+import Assistant from './Assistant'
 import OfflineBanner from './OfflineBanner'
 
 const OPERATOR_NAV = [
   { group: 'Fields', items: [
     { to: '/app', label: 'Overview', icon: 'overview', end: true },
+    { to: '/app/pulse', label: 'Pulse', icon: 'pulse', badge: 'pulse' },
     { to: '/app/farmers', label: 'Farmers', icon: 'farmers' },
     { to: '/app/nodes', label: 'Field nodes', icon: 'nodes' },
     { to: '/app/rules', label: 'Alert rules', icon: 'rules' },
   ] },
   { group: 'Market and messages', items: [
     { to: '/app/listings', label: 'Listings', icon: 'listings' },
-    { to: '/app/inquiries', label: 'Inquiries', icon: 'inquiries', badge: 'inquiries' },
+    { to: '/app/season', label: 'Season calendar', icon: 'season' },
+    { to: '/app/questions', label: 'Farmer questions', icon: 'questions', badge: 'questions' },
+    { to: '/app/inquiries', label: 'Buyer inquiries', icon: 'inquiries', badge: 'inquiries' },
     { to: '/app/sms', label: 'SMS log', icon: 'sms' },
   ] },
   { group: 'Insight', items: [{ to: '/app/reports', label: 'Reports', icon: 'reports' }] },
@@ -52,6 +56,7 @@ export default function Layout() {
   const [pending, setPending] = useState(0)
   const [finder, setFinder] = useState(false)
   const [newQuestions, setNewQuestions] = useState(0)
+  const [pulse, setPulse] = useState({ open: 0, attention: 0 })
   const location = useLocation()
   useEffect(() => setOpen(false), [location.pathname])
   useEffect(() => {
@@ -68,6 +73,11 @@ export default function Layout() {
   useEffect(() => {
     if (user.role === 'BUYER') return
     api.inquiries().then((r) => setNewQuestions(Array.isArray(r) ? r.filter((q) => q.status === 'NEW').length : 0)).catch(() => {})
+  }, [user.role, location.pathname])
+
+  useEffect(() => {
+    if (user.role === 'BUYER') return
+    api.pulse().then((r) => setPulse({ open: r.counts.open_questions, attention: r.attention.length })).catch(() => {})
   }, [user.role, location.pathname])
 
   const nav = user.role === 'BUYER' ? BUYER_NAV : user.role === 'ADMIN' ? ADMIN_NAV : OPERATOR_NAV
@@ -123,6 +133,12 @@ export default function Layout() {
                       {item.badge === 'inquiries' && newQuestions > 0 && (
                         <span className="rounded-full bg-[#E3A93B] px-2 py-0.5 text-xs font-bold text-night"><span className="sr-only">{newQuestions} new: </span>{newQuestions}</span>
                       )}
+                      {item.badge === 'questions' && pulse.open > 0 && (
+                        <span className="rounded-full bg-[#E3A93B] px-2 py-0.5 text-xs font-bold text-night"><span className="sr-only">{pulse.open} waiting: </span>{pulse.open}</span>
+                      )}
+                      {item.badge === 'pulse' && pulse.attention > 0 && (
+                        <span className="rounded-full bg-[#E3A93B] px-2 py-0.5 text-xs font-bold text-night"><span className="sr-only">{pulse.attention} items: </span>{pulse.attention}</span>
+                      )}
                     </NavLink>
                   </li>
                 ))}
@@ -142,6 +158,7 @@ export default function Layout() {
         </div>
       </aside>
 
+      <Assistant />
       {finder && <CommandPalette nav={nav} staff={user.role !== 'BUYER'} onClose={() => setFinder(false)} />}
 
       <main id="main" className="min-w-0 flex-1">

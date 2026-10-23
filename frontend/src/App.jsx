@@ -15,7 +15,10 @@ import AccessRequests from './pages/AccessRequests'
 import RejectedReadings from './pages/RejectedReadings'
 import Reports from './pages/Reports'
 import Register from './pages/Register'
+import Pulse from './pages/Pulse'
+import Questions from './pages/Questions'
 import Rules from './pages/Rules'
+import Season from './pages/Season'
 import SmsLog from './pages/SmsLog'
 
 const STAFF = ['OPERATOR', 'ADMIN']
@@ -31,6 +34,9 @@ export default function App() {
           <Route path="inquiries" element={<Inquiries />} />
           <Route element={<ProtectedRoute roles={STAFF} />}>
             <Route index element={<Dashboard />} />
+            <Route path="pulse" element={<Pulse />} />
+            <Route path="season" element={<Season />} />
+            <Route path="questions" element={<Questions />} />
             <Route path="farmers" element={<Farmers />} />
             <Route path="nodes" element={<Nodes />} />
             <Route path="rules" element={<Rules />} />

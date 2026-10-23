@@ -18,7 +18,7 @@ pytest
 
 ## Notes
 
-- `schema.sql` defines 15 tables in Third Normal Form. County is reached through `cooperatives`, never stored on farmers or listings.
+- `schema.sql` defines 18 tables in Third Normal Form. County is reached through `cooperatives`, never stored on farmers or listings.
 - Passwords use bcrypt. Node keys are long random strings, stored as SHA-256 hashes in `sensor_nodes.node_key_hash`.
 - Seed people, phone numbers and cooperatives are synthetic. The Juba Arabic template is a marked placeholder awaiting a fluent speaker.
 - Every login failure returns the same message, and unknown emails cost the same time as wrong passwords.
@@ -122,3 +122,21 @@ Staff only (operator or admin). Operators see their own cooperative; admins see 
 ## Known gaps
 
 No email verification, so a buyer request is only checked by an administrator. `users` has no `created_at`, so the Access requests list cannot show when a request was made. Tokens cannot be revoked before they expire (24 hours), except that switching an account off stops its token working at once.
+
+## Season calendar, farmer questions, pulse and assistant (Week 13)
+- **Season calendar** (`season_tasks`, table 16). An operator plans an advisory text for one crop with a date. Nothing is sent until the operator chooses Send now, which texts every farmer in the cooperative with an active node growing that crop. Sent reminders cannot be edited or deleted. Every text is recorded in `advisory_messages` (table 18).
+- **Farmer questions** (`farmer_questions`, table 17). Staff log a question a farmer asked by text or phone and answer it by SMS. Questions open for over 24 hours are flagged.
+- **Pulse.** `GET /api/v1/pulse` counts what needs attention (late questions, overdue reminders, new buyer inquiries, silent nodes, critical alerts in 7 days).
+- **Assistant.** `POST /api/v1/assistant` is a rule-based helper, not a language model. It runs fixed read-only lookups scoped to the user's cooperative and refuses farming advice, pointing staff to the question inbox. Buyers only get stock and price answers.
+- The system never writes agronomic advice. Every word that reaches a farmer was typed by a person.
+
+| Method | Path | Who |
+|---|---|---|
+| GET, POST | `/api/v1/season-tasks` | operator, admin |
+| PATCH, DELETE | `/api/v1/season-tasks/{id}` | operator, admin |
+| GET | `/api/v1/season-tasks/{id}/recipients` | operator, admin |
+| POST | `/api/v1/season-tasks/{id}/send` | operator, admin |
+| GET, POST | `/api/v1/questions` | operator, admin |
+| POST | `/api/v1/questions/{id}/answer` | operator, admin |
+| GET | `/api/v1/pulse` | operator, admin |
+| POST | `/api/v1/assistant` | operator, admin, buyer |

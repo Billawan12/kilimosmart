@@ -182,3 +182,55 @@ CREATE TABLE IF NOT EXISTS audit_log (
     detail     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_audit_time ON audit_log (audit_id DESC);
+
+-- 16. Season calendar: a planned advisory text for one crop in one cooperative --
+-- The operator writes the wording. Nothing is sent until the operator chooses "Send now".
+CREATE TABLE IF NOT EXISTS season_tasks (
+    task_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    cooperative_id INTEGER NOT NULL,
+    crop_id        INTEGER NOT NULL,
+    title          TEXT NOT NULL CHECK (length(title) BETWEEN 2 AND 80),
+    message        TEXT NOT NULL CHECK (length(message) BETWEEN 1 AND 320),
+    due_date       TEXT NOT NULL,                       -- YYYY-MM-DD
+    status         TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN ('SCHEDULED', 'SENT', 'SKIPPED')),
+    sent_at        TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (cooperative_id) REFERENCES cooperatives(cooperative_id),
+    FOREIGN KEY (crop_id)        REFERENCES crops(crop_id)
+);
+CREATE INDEX IF NOT EXISTS idx_season_coop_due ON season_tasks (cooperative_id, due_date);
+
+-- 17. Questions farmers ask (by text or call), logged by staff and answered by SMS ----
+CREATE TABLE IF NOT EXISTS farmer_questions (
+    question_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    cooperative_id INTEGER NOT NULL,
+    farmer_id      INTEGER NOT NULL,
+    question       TEXT NOT NULL CHECK (length(question) BETWEEN 1 AND 500),
+    answer         TEXT CHECK (answer IS NULL OR length(answer) BETWEEN 1 AND 320),
+    status         TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'ANSWERED')),
+    reply_status   TEXT CHECK (reply_status IS NULL OR reply_status IN ('SENT', 'FAILED')),
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    answered_at    TEXT,
+    FOREIGN KEY (cooperative_id) REFERENCES cooperatives(cooperative_id),
+    FOREIGN KEY (farmer_id)      REFERENCES farmers(farmer_id)
+);
+CREATE INDEX IF NOT EXISTS idx_questions_coop_status ON farmer_questions (cooperative_id, status);
+
+-- 18. Every advisory SMS (season reminders and answers). Alert texts stay in sms_messages. ----
+CREATE TABLE IF NOT EXISTS advisory_messages (
+    message_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind         TEXT NOT NULL CHECK (kind IN ('SEASON', 'ANSWER')),
+    task_id      INTEGER,
+    question_id  INTEGER,
+    farmer_id    INTEGER NOT NULL,
+    phone_number TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    provider     TEXT NOT NULL,
+    provider_ref TEXT,
+    status       TEXT NOT NULL CHECK (status IN ('SENT', 'FAILED')),
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (task_id)     REFERENCES season_tasks(task_id),
+    FOREIGN KEY (question_id) REFERENCES farmer_questions(question_id),
+    FOREIGN KEY (farmer_id)   REFERENCES farmers(farmer_id)
+);
+CREATE INDEX IF NOT EXISTS idx_advisory_task ON advisory_messages (task_id);
