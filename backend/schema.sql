@@ -1,4 +1,4 @@
--- KilimoSmart database schema (SQLite, Third Normal Form, 13 tables)
+-- KilimoSmart database schema (SQLite, Third Normal Form, 20 tables)
 -- Telemetry in this project is SIMULATED. See docs/limitations.
 PRAGMA foreign_keys = ON;
 
@@ -234,3 +234,36 @@ CREATE TABLE IF NOT EXISTS advisory_messages (
     FOREIGN KEY (farmer_id)   REFERENCES farmers(farmer_id)
 );
 CREATE INDEX IF NOT EXISTS idx_advisory_task ON advisory_messages (task_id);
+
+-- 19. Email verification for buyer access requests -------------------------------
+-- Only a SHA-256 hash of the emailed token is stored. An administrator can approve a buyer only after this is verified.
+CREATE TABLE IF NOT EXISTS email_verifications (
+    verification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL UNIQUE,
+    token_hash      TEXT NOT NULL,
+    expires_at      TEXT NOT NULL,
+    verified_at     TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_email_verif_token ON email_verifications (token_hash);
+
+-- 20. The wanted board: what a buyer is looking for --------------------------------
+-- Operators see open requests with their own matching stock. Farmers and phone numbers are never shown to buyers.
+CREATE TABLE IF NOT EXISTS buyer_requests (
+    request_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    buyer_user_id        INTEGER NOT NULL,
+    crop_id              INTEGER NOT NULL,
+    region_id            INTEGER,                         -- NULL means any county
+    volume_kg            REAL NOT NULL CHECK (volume_kg > 0 AND volume_kg <= 1000000),
+    max_price_ssp_per_kg REAL CHECK (max_price_ssp_per_kg IS NULL OR max_price_ssp_per_kg > 0),
+    needed_by            TEXT NOT NULL,                   -- YYYY-MM-DD
+    note                 TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200),
+    status               TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CLOSED')),
+    created_at           TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (buyer_user_id) REFERENCES users(user_id),
+    FOREIGN KEY (crop_id)       REFERENCES crops(crop_id),
+    FOREIGN KEY (region_id)     REFERENCES geographic_regions(region_id)
+);
+CREATE INDEX IF NOT EXISTS idx_requests_status ON buyer_requests (status, crop_id);
+CREATE INDEX IF NOT EXISTS idx_requests_buyer ON buyer_requests (buyer_user_id);

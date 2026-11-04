@@ -20,6 +20,7 @@ const OPERATOR_NAV = [
     { to: '/app/season', label: 'Season calendar', icon: 'season' },
     { to: '/app/questions', label: 'Farmer questions', icon: 'questions', badge: 'questions' },
     { to: '/app/inquiries', label: 'Buyer inquiries', icon: 'inquiries', badge: 'inquiries' },
+    { to: '/app/wanted', label: 'Wanted board', icon: 'wanted' },
     { to: '/app/sms', label: 'SMS log', icon: 'sms' },
   ] },
   { group: 'Insight', items: [{ to: '/app/reports', label: 'Reports', icon: 'reports' }] },
@@ -34,6 +35,7 @@ const ADMIN_NAV = [
 ]
 const BUYER_NAV = [{ group: 'Market', items: [
   { to: '/app/inventory', label: 'Inventory', icon: 'inventory', end: true },
+  { to: '/app/wanted', label: 'Wanted board', icon: 'wanted' },
   { to: '/app/inquiries', label: 'Your questions', icon: 'inquiries' },
 ] }]
 const ROLE_LABEL = { ADMIN: 'Administrator', OPERATOR: 'Operator', BUYER: 'Buyer' }

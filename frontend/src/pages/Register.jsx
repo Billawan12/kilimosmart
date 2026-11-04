@@ -14,6 +14,7 @@ export default function Register() {
   const [submitError, setSubmitError] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
+  const [resent, setResent] = useState('')
   if (user) return <Navigate to={homeFor(user.role)} replace />
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
@@ -56,7 +57,7 @@ export default function Register() {
         <h1 className="mt-8 max-w-md font-display text-3xl font-bold leading-tight text-white sm:text-4xl">Buyers: see the cooperative harvest.</h1>
         <p className="mt-4 max-w-md text-lg text-white/90">Request access to browse available sorghum and groundnut by county, with prices in South Sudanese pounds.</p>
         <ul className="mt-8 max-w-md space-y-3 text-lg text-white/90">
-          {['An administrator reviews every request', 'You sign in once it is approved', 'You never see farmers’ phone numbers'].map((t) => <li key={t} className="flex gap-3"><span className="mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[#E6B94A]" />{t}</li>)}
+          {['You confirm your email address first', 'An administrator then reviews the request', 'You sign in once it is approved', 'You never see farmers’ phone numbers'].map((t) => <li key={t} className="flex gap-3"><span className="mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[#E6B94A]" />{t}</li>)}
         </ul>
         <p className="mt-8 max-w-md text-base text-white/80">Cooperative staff do not register here. Their accounts are created by an administrator.</p>
       </section>
@@ -66,6 +67,11 @@ export default function Register() {
           <div className="mx-auto w-full max-w-sm space-y-5" role="status">
             <h2 className="text-2xl font-bold">Request received</h2>
             <p className="rounded-md border border-ok/40 bg-ok-soft px-4 py-3 text-lg text-ok">{done}</p>
+            <p className="text-base text-muted">
+              No email yet? Check your spam folder, or{' '}
+              <button type="button" className="font-semibold text-river underline" onClick={() => api.resendVerification(form.email.trim()).then((x) => setResent(x.message)).catch((e) => setResent(e.message))}>send the link again</button>.
+            </p>
+            {resent && <p role="status" className="text-sm font-semibold text-ok">{resent}</p>}
             <Link to="/login" className="btn-primary w-full">Back to sign in</Link>
           </div>
         ) : (

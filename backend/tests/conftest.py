@@ -19,6 +19,7 @@ def db_path(tmp_path, monkeypatch):
     path = str(tmp_path / "test.db")
     monkeypatch.setenv("DATABASE_PATH", path)
     monkeypatch.setenv("SEED_PASSWORD", PASSWORD)
+    monkeypatch.setenv("EMAIL_LOG_PATH", str(tmp_path / "email.log"))
     return path
 
 
@@ -100,3 +101,9 @@ def ingest(client, body=None, device="NODE-JUBA-SORG-001", key="USE_DEVICE_KEY",
     k = KEYS.get(device, "unknown") if key == "USE_DEVICE_KEY" else key
     headers = {"X-Node-Key": k} if k is not None else {}
     return client.post("/api/v1/telemetry", json=body, headers=headers)
+
+
+def verify_email(conn, email):
+    """Mark a registered buyer's email as confirmed, as if they had opened the link."""
+    conn.execute("UPDATE email_verifications SET verified_at = datetime('now') WHERE user_id = (SELECT user_id FROM users WHERE lower(email) = lower(?))", (email,))
+    conn.commit()

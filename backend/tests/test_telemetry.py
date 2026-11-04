@@ -11,10 +11,14 @@ def count(conn, table):
 
 
 def test_a_good_reading_is_stored_and_normalised_to_utc(client, conn, sms):
-    r = ingest(client, at="2026-10-01T12:00:00+03:00", moisture=41.5)
-    assert r.status_code == 201 and r.json()["alerts"] == [] and r.json()["recorded_at"] == "2026-10-01T09:00:00Z"
+    # Two days ago at 12:00 East Africa Time (UTC+3), so the test never goes stale.
+    utc = (datetime.now(timezone.utc) - timedelta(days=2)).replace(hour=9, minute=0, second=0, microsecond=0)
+    local = utc.astimezone(timezone(timedelta(hours=3))).strftime("%Y-%m-%dT%H:%M:%S+03:00")
+    expected = utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    r = ingest(client, at=local, moisture=41.5)
+    assert r.status_code == 201 and r.json()["alerts"] == [] and r.json()["recorded_at"] == expected
     row = conn.execute("SELECT * FROM telemetry_readings").fetchone()
-    assert (row["soil_moisture_percentage"], row["recorded_at"]) == (41.5, "2026-10-01T09:00:00Z")
+    assert (row["soil_moisture_percentage"], row["recorded_at"]) == (41.5, expected)
 
 
 def test_integers_are_fine_but_numbers_in_quotes_are_refused(client, sms):

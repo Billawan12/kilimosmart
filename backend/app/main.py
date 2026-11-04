@@ -13,7 +13,7 @@ from app.security.headers import SecurityHeadersMiddleware
 from app.security.rate_limit import SlidingWindowLimiter
 from app.errors import FieldError, ValidationFailed, friendly
 from app.database import connect, init_schema
-from app.routers import admin, advisory, assistant, auth, farmers, inquiries, listings, monitoring, nodes, reference, reports, rules, telemetry
+from app.routers import admin, advisory, assistant, auth, buyer_requests, farmers, inquiries, sms_inbound, listings, monitoring, nodes, reference, reports, rules, telemetry
 from app.services import audit_db
 
 
@@ -73,7 +73,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": exc.fields})
 
     for r in (telemetry.router, auth.router, admin.router, farmers.router, nodes.router, listings.router, rules.router,
-              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router, reports.router, inquiries.router, advisory.router, assistant.router):
+              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router, reports.router, inquiries.router, advisory.router, assistant.router, buyer_requests.router, sms_inbound.router):
         app.include_router(r)
     return app
 

@@ -6,7 +6,7 @@ import pytest
 
 from app.config import get_settings
 from app.security.rate_limit import SlidingWindowLimiter, minutes_text
-from tests.conftest import ADMIN, BUYER, JUBA, PASSWORD, auth, login
+from tests.conftest import ADMIN, BUYER, JUBA, PASSWORD, auth, login, verify_email
 
 
 class Clock:
@@ -231,13 +231,14 @@ def test_failed_and_locked_sign_ins_are_logged_without_the_password(client, capl
     assert "wrong-password-123" not in text
 
 
-def test_successful_sign_in_and_admin_decisions_are_logged(client, caplog):
+def test_successful_sign_in_and_admin_decisions_are_logged(client, conn, caplog):
     with caplog.at_level(logging.INFO, logger="kilimosmart.security"):
         login(client, JUBA)
         request_access(client, 7)
         admin = auth(client, ADMIN)
         pending = client.get("/api/v1/admin/access-requests", headers=admin).json()
         uid = pending[0]["user_id"]
+        verify_email(conn, pending[0]["email"])
         client.post(f"/api/v1/admin/access-requests/{uid}/approve", headers=admin)
     assert "login_ok" in caplog.text and "register_requested" in caplog.text
     assert f"access_approved user_id={uid}" in caplog.text and PASSWORD not in caplog.text

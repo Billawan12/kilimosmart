@@ -68,3 +68,4 @@ class PendingUserOut(BaseModel):
     user_id: int
     full_name: str
     email: str
+    email_verified: bool = False

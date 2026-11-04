@@ -1,6 +1,6 @@
 import pytest
 
-from tests.conftest import login
+from tests.conftest import login, verify_email
 
 NEW = {"full_name": "Amina Buyer", "email": "amina.buyer@example.org", "password": "A-long-passphrase-2026"}
 ADMIN = "admin@kilimosmart.example"
@@ -33,8 +33,9 @@ def test_cannot_sign_in_until_approved(client, conn):
     assert login(client, NEW["email"], "wrong-password-123").status_code == 401
 
 
-def test_admin_approves_then_buyer_can_sign_in(client):
+def test_admin_approves_then_buyer_can_sign_in(client, conn):
     register(client)
+    verify_email(conn, NEW["email"])
     h = auth(client, ADMIN)
     listed = client.get("/api/v1/admin/access-requests", headers=h).json()
     assert [u["email"] for u in listed] == [NEW["email"]] and "password_hash" not in listed[0]

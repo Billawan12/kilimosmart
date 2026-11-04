@@ -52,9 +52,14 @@ export default function Reports() {
       <PageHeader
         title="Reports"
         actions={
-          <button type="button" className="btn-quiet" onClick={exportCsv} disabled={exporting}>
-            <Icon name="download" className="h-4 w-4" />{exporting ? 'Preparing file…' : 'Download alerts (CSV)'}
-          </button>
+          <div className="no-print flex flex-wrap gap-2">
+            <button type="button" className="btn-quiet" onClick={() => window.print()}>
+              <Icon name="print" className="h-4 w-4" />Print
+            </button>
+            <button type="button" className="btn-quiet" onClick={exportCsv} disabled={exporting}>
+              <Icon name="download" className="h-4 w-4" />{exporting ? 'Preparing file…' : 'Download alerts (CSV)'}
+            </button>
+          </div>
         }
       >
         {user.role === 'ADMIN' ? 'All cooperatives.' : 'Your cooperative.'} Alerts, messages, field nodes and harvest listings for the period you choose.

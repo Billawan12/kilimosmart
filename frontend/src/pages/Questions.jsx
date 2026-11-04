@@ -71,7 +71,7 @@ export default function Questions() {
   return (
     <>
       <PageHeader title="Farmer questions" actions={<button type="button" className="btn-primary" onClick={() => { setForm({ farmer_id: '', question: '' }); setErrors({}); setFormError('') }}>Log a question</button>}>
-        When a farmer texts or phones with a question, log it here and answer by SMS. Aim to reply within 24 hours.
+        When a farmer texts the cooperative’s number, the question arrives here by itself once the SMS gateway is connected. You can also log a phone call. Answer by SMS and aim to reply within 24 hours.
       </PageHeader>
       <Notice>{error}</Notice>
 

@@ -6,6 +6,8 @@ import Dashboard from './pages/Dashboard'
 import Farmers from './pages/Farmers'
 import AuditTrail from './pages/AuditTrail'
 import Inquiries from './pages/Inquiries'
+import Wanted from './pages/Wanted'
+import VerifyEmail from './pages/VerifyEmail'
 import Inventory from './pages/Inventory'
 import Listings from './pages/Listings'
 import Login from './pages/Login'
@@ -28,10 +30,12 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/" element={<Landing />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<Layout />}>
           <Route path="inquiries" element={<Inquiries />} />
+          <Route path="wanted" element={<Wanted />} />
           <Route element={<ProtectedRoute roles={STAFF} />}>
             <Route index element={<Dashboard />} />
             <Route path="pulse" element={<Pulse />} />

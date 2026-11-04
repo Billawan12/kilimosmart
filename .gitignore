@@ -16,3 +16,4 @@ sms_log.txt
 # Simulator keys and the SMS log file hold secrets and phone numbers
 simulator_nodes.json
 sms_outbox.log
+email_outbox.log

@@ -14,6 +14,7 @@ const PATHS = {
   phone: <><path d="M7 3.5h3l1.5 4-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 5 5.5a2 2 0 0 1 2-2Z" /></>,
   print: <><path d="M7 9V4h10v5" /><path d="M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2" /><path d="M7 14h10v6H7z" /></>,
   inquiries: <><path d="M4 5.5h16v11H12l-4.5 3.5v-3.5H4Z" /><path d="M12 9v2.5" /><circle cx="12" cy="13.7" r=".6" /></>,
+  wanted: <><path d="M4 13.5v-3l11-5v13l-11-5Z" /><path d="M15 9.5c2.5.6 4 1.4 4 2.5s-1.5 1.9-4 2.5" /><path d="M6.5 14.5 8 19.5h2.2L9 15.6" /></>,
   audit: <><path d="M7 3.5h8l3.5 3.5v13.5H7Z" /><path d="M14.5 3.5V7H18" /><path d="M10 12h5.5" /><path d="M10 15.5h5.5" /></>,
   season: <><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16" /><path d="M8.5 3.5v4" /><path d="M15.5 3.5v4" /><path d="M8.5 14h2" /><path d="M13.5 14h2" /></>,
   questions: <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8" /><circle cx="12" cy="16.6" r=".6" /></>,

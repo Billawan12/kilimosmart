@@ -31,6 +31,10 @@ class Settings:
     login_window_minutes: int     # length of that window; the lock lifts itself when it passes
     register_max_per_hour: int    # access requests allowed per address per hour
     ingest_reject_max_per_minute: int  # refused readings allowed per address per minute before it is told to slow down
+    email_log_path: str          # the email "outbox": every message the system would send is written here
+    public_base_url: str         # used to build the link in the verification email
+    verify_hours: int            # how long a verification link works
+    sms_inbound_secret: str      # shared secret the SMS gateway sends with inbound texts; empty switches the endpoint off
 
 
 def get_settings() -> Settings:
@@ -68,4 +72,8 @@ def get_settings() -> Settings:
         login_window_minutes=int(os.environ.get("LOGIN_WINDOW_MINUTES", "15")),
         register_max_per_hour=int(os.environ.get("REGISTER_MAX_PER_HOUR", "5")),
         ingest_reject_max_per_minute=int(os.environ.get("INGEST_REJECT_MAX_PER_MINUTE", "30")),
+        email_log_path=os.environ.get("EMAIL_LOG_PATH", str(BASE_DIR / "email_outbox.log")),
+        public_base_url=os.environ.get("PUBLIC_BASE_URL", "http://localhost:5173").rstrip("/"),
+        verify_hours=int(os.environ.get("VERIFY_HOURS", "48")),
+        sms_inbound_secret=os.environ.get("SMS_INBOUND_SECRET", "").strip(),
     )
