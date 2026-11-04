@@ -17,3 +17,4 @@ sms_log.txt
 simulator_nodes.json
 sms_outbox.log
 email_outbox.log
+.DS_Store
