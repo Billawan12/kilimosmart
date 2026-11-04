@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { LANGS, useLang } from '../i18n'
 import Field from '../components/Field'
 import { homeFor, useAuth } from '../context/AuthContext'
 
@@ -42,6 +43,7 @@ function MoistureTrace() {
 
 export default function Login() {
   const { user, login } = useAuth()
+  const { t, lang, setLang } = useLang()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -94,7 +96,7 @@ export default function Login() {
 
       <section className="flex items-center px-6 py-10 sm:px-12 lg:px-16">
         <form onSubmit={onSubmit} noValidate className="mx-auto w-full max-w-sm space-y-5" aria-describedby={submitError ? 'login-error' : undefined}>
-          <a href="/" className="text-sm font-semibold text-river underline">Back to home</a>
+          <a href="/" className="text-sm font-semibold text-river underline">{t('Back to home')}</a>
           <h2 className="text-2xl font-bold">Sign in</h2>
           <p className="-mt-3 text-sm text-muted">For cooperative staff, NGO operators and wholesale buyers.</p>
 
@@ -122,6 +124,13 @@ export default function Login() {
           </button>
 
           <p className="text-center text-base text-muted">Buyer without an account? <Link to="/register" className="font-semibold text-river underline">Request access</Link></p>
+
+          <div>
+            <label htmlFor="login-lang" className="mb-1 block text-sm font-semibold">Language</label>
+            <select id="login-lang" className="input" value={lang} onChange={(e) => setLang(e.target.value)}>
+              {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
 
           {import.meta.env.DEV && (
             <details className="rounded-md border border-line bg-surface p-3 text-sm">

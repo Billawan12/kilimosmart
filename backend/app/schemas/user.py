@@ -1,5 +1,5 @@
 """Request and response shapes for authentication. password_hash is never exposed."""
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
@@ -69,3 +69,49 @@ class PendingUserOut(BaseModel):
     full_name: str
     email: str
     email_verified: bool = False
+
+
+def _password_rules(email: str, password: str) -> str:
+    local = email.split("@")[0].lower()
+    if password.lower() == email.lower() or (len(local) >= 4 and local in password.lower()):
+        raise ValueError("Password must not contain the email address.")
+    if password.lower() in COMMON_PASSWORDS or len(set(password)) < 4:
+        raise ValueError("Choose a less common password.")
+    return password
+
+
+class StaffCreateIn(BaseModel):
+    """An administrator creates an operator or another administrator. Buyers register themselves."""
+
+    model_config = ConfigDict(extra="forbid")
+    full_name: Name
+    email: str = Field(..., min_length=5, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=10, max_length=72)
+    role: Literal["OPERATOR", "ADMIN"]
+    cooperative_id: int | None = Field(None, gt=0)
+
+    @model_validator(mode="after")
+    def _checks(self) -> "StaffCreateIn":
+        _password_rules(self.email, self.password)
+        if self.role == "OPERATOR" and self.cooperative_id is None:
+            raise ValueError("Choose the cooperative this operator works for.")
+        if self.role == "ADMIN" and self.cooperative_id is not None:
+            raise ValueError("An administrator does not belong to one cooperative.")
+        return self
+
+
+class AccountPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    is_active: bool
+
+
+class PasswordReset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(..., min_length=10, max_length=72)
+
+
+class CooperativeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Name
+    state_name: Name
+    county_name: Name

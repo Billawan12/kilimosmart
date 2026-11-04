@@ -75,6 +75,8 @@ def queue_alerts(conn: sqlite3.Connection, reading_id: int, provider_name: str, 
         if len(body) > SMS_LIMIT:
             body = body[: SMS_LIMIT - 3] + "..."
         event_id = conn.execute("INSERT INTO alert_events(reading_id, rule_id, farmer_id) VALUES (?, ?, ?)", (reading_id, rule["rule_id"], r["farmer_id"])).lastrowid
+        if conn.execute("SELECT 1 FROM sms_optouts WHERE farmer_id = ?", (r["farmer_id"],)).fetchone():
+            continue  # the alert is on record for the cooperative, but the farmer asked for no texts, so none is queued
         sms_id = conn.execute("INSERT INTO sms_messages(event_id, phone_number, body, provider, status) VALUES (?, ?, ?, ?, 'QUEUED')",
                               (event_id, r["phone_number"], body, provider_name)).lastrowid
         alerts.append(Alert(event_id, sms_id, rule["rule_id"], rule["severity"], rule["metric"], r["phone_number"], body))

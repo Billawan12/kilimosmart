@@ -144,7 +144,7 @@ export default function Listings() {
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
             {['ALL', ...STATUSES].map((s2) => (
               <button key={s2} type="button" aria-pressed={status === s2} onClick={() => setStatus(s2)}
-                className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${status === s2 ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink hover:border-ink/40'}`}>
+                className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${status === s2 ? 'border-night bg-night text-white' : 'border-line bg-surface text-ink hover:border-ink/40'}`}>
                 {s2 === 'ALL' ? 'All' : s2[0] + s2.slice(1).toLowerCase()}
               </button>
             ))}

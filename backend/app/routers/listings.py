@@ -7,6 +7,7 @@ from app.errors import FieldError
 from app.schemas.listing import ListingIn, ListingPatch
 from app.schemas.user import UserOut
 from app.services.auth_service import require_role
+from app.routers.buyer_watches import notify_matches
 from app.services.scope import create_scope, crop_id_for, read_scope
 
 router = APIRouter(prefix="/api/v1/listings", tags=["listings"])
@@ -120,6 +121,10 @@ def create_listing(body: ListingIn, conn: sqlite3.Connection = Depends(get_db), 
         (coop, body.farmer_id, crop_id, body.volume_kg, body.asking_price_ssp_per_kg, user.user_id),
     )
     conn.commit()
+    try:
+        notify_matches(conn, cur.lastrowid)  # buyers with a saved alert for this crop and county hear about it by email
+    except Exception:  # noqa: BLE001  a mail problem must never undo a listing that is already saved
+        pass
     return dict(_staff_row(conn, user, cur.lastrowid))
 
 

@@ -33,3 +33,8 @@ def send_verification(to: str, token: str) -> bool:
     link = f"{cfg.public_base_url}/verify-email?token={token}"
     body = f"Open this link to confirm your email for KilimoSmart. It works for {cfg.verify_hours} hours: {link}"
     return LogEmail(cfg.email_log_path).send(to, "Confirm your email for KilimoSmart", body)
+
+
+def send_notice(to: str, subject: str, body: str) -> bool:
+    """A plain notice to a buyer (a decision on an offer, or a saved alert). Written to the same log as verification mail."""
+    return LogEmail(get_settings().email_log_path).send(to, subject, body)

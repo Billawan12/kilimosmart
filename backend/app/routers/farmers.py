@@ -1,5 +1,8 @@
+import csv
+import io
 import sqlite3
 
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.database import get_db
@@ -15,7 +18,8 @@ STAFF = require_role("OPERATOR", "ADMIN")
 _SELECT = """
 SELECT f.farmer_id, f.full_name, f.phone_number, f.preferred_language, f.cooperative_id,
        c.name AS cooperative_name, g.county_name,
-       (SELECT COUNT(*) FROM sensor_nodes n WHERE n.farmer_id = f.farmer_id) AS node_count
+       (SELECT COUNT(*) FROM sensor_nodes n WHERE n.farmer_id = f.farmer_id) AS node_count,
+       EXISTS (SELECT 1 FROM sms_optouts o WHERE o.farmer_id = f.farmer_id) AS sms_opted_out
 FROM farmers f
 JOIN cooperatives c ON c.cooperative_id = f.cooperative_id
 JOIN geographic_regions g ON g.region_id = c.region_id
@@ -29,6 +33,57 @@ def _in_scope(conn: sqlite3.Connection, user: UserOut, farmer_id: int) -> sqlite
     if row is None or (user.role == "OPERATOR" and row["cooperative_id"] != user.cooperative_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Farmer not found.")
     return row
+
+
+MAX_IMPORT_ROWS = 200
+
+
+class ImportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    csv_text: str = Field(..., min_length=1, max_length=60_000)
+    cooperative_id: int | None = None
+    dry_run: bool = False
+
+
+@router.post("/import")
+def import_farmers(body: ImportIn, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
+    """Add many farmers from CSV text. Columns: full_name, phone_number, optional preferred_language (en or jba).
+
+    Good rows are added and bad rows are reported with their line number, so a typo in one row does not
+    block the other 199. With dry_run, nothing is saved and the same report is returned.
+    """
+    coop = create_scope(conn, user, body.cooperative_id)
+    reader = csv.DictReader(io.StringIO(body.csv_text.strip().lstrip("\ufeff")))
+    fields = [(f or "").strip().lower() for f in (reader.fieldnames or [])]
+    if "full_name" not in fields or "phone_number" not in fields:
+        raise FieldError("csv_text", "The first line must name the columns: full_name, phone_number (and optionally preferred_language).")
+    reader.fieldnames = fields
+    rows = list(reader)
+    if len(rows) > MAX_IMPORT_ROWS:
+        raise FieldError("csv_text", f"Import at most {MAX_IMPORT_ROWS} farmers at a time.")
+    if not rows:
+        raise FieldError("csv_text", "There are no farmers under the column names.")
+    added, errors, seen = 0, [], set()
+    for n, raw in enumerate(rows, start=2):  # line 1 is the header
+        try:
+            item = FarmerIn(full_name=(raw.get("full_name") or "").strip(), phone_number=(raw.get("phone_number") or "").strip(),
+                            preferred_language=(raw.get("preferred_language") or "en").strip().lower() or "en")
+        except ValidationError as e:
+            errors.append({"line": n, "message": e.errors()[0]["msg"].removeprefix("Value error, ")})
+            continue
+        if item.phone_number in seen:
+            errors.append({"line": n, "message": "This phone number appears twice in the file."})
+            continue
+        seen.add(item.phone_number)
+        if conn.execute("SELECT 1 FROM farmers WHERE phone_number = ?", (item.phone_number,)).fetchone():
+            errors.append({"line": n, "message": "A farmer with this phone number is already registered."})
+            continue
+        if not body.dry_run:
+            conn.execute("INSERT INTO farmers(cooperative_id, full_name, phone_number, preferred_language, created_by_user_id) VALUES (?, ?, ?, ?, ?)",
+                         (coop, item.full_name, item.phone_number, item.preferred_language, user.user_id))
+        added += 1
+    conn.commit()
+    return {"added": added, "skipped": len(errors), "errors": errors, "dry_run": body.dry_run}
 
 
 @router.get("", response_model=list[FarmerOut])

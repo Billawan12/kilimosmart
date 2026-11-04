@@ -4,19 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        ground: '#F3F6F5',   // page background, cool off-white
-        surface: '#FFFFFF',  // panels and tables
-        line: '#D3DCD9',     // borders and dividers
-        ink: '#1A1B3A',      // body text, shared with the landing page
-        night: '#1A1B3A',    // dark panels and sidebar
-        terracotta: '#8B3A1F', // brand accent, never used for alerts
-        muted: '#4A5568',    // secondary text (7:1 on ground)
-        gold: { DEFAULT: '#B7791F', soft: '#FBF0D6' },   // sorghum: soil close to its limit
+        // Every colour is a CSS variable (see index.css) so the dark theme can swap them. Opacity modifiers such as border-river/50 still work.
+        ground: 'rgb(var(--c-ground) / <alpha-value>)',   // page background, cool off-white
+        surface: 'rgb(var(--c-surface) / <alpha-value>)', // panels and tables
+        line: 'rgb(var(--c-line) / <alpha-value>)',       // borders and dividers
+        edge: 'rgb(var(--c-edge) / <alpha-value>)',       // form field borders
+        ink: 'rgb(var(--c-ink) / <alpha-value>)',         // body text
+        night: '#1A1B3A',      // the sidebar and other dark panels: the same in both themes
+        terracotta: 'rgb(var(--c-terracotta) / <alpha-value>)', // brand accent, never used for alerts
+        muted: 'rgb(var(--c-muted) / <alpha-value>)',     // secondary text
+        gold: { DEFAULT: 'rgb(var(--c-gold) / <alpha-value>)', soft: 'rgb(var(--c-gold-soft) / <alpha-value>)' },
         lcd: { DEFAULT: '#C3CFA0', ink: '#15221E' },     // the farmer's phone screen, as on the landing page
-        river: { DEFAULT: '#0E7490', dark: '#0B5F77', soft: '#E0F0F4' },
-        critical: { DEFAULT: '#A63D2F', soft: '#F8E6E2' },
-        warn: { DEFAULT: '#7A5200', soft: '#FBF0D6' },
-        ok: { DEFAULT: '#2D6B45', soft: '#E1F0E7' },
+        river: { DEFAULT: 'rgb(var(--c-river) / <alpha-value>)', dark: 'rgb(var(--c-river-dark) / <alpha-value>)', soft: 'rgb(var(--c-river-soft) / <alpha-value>)' },
+        critical: { DEFAULT: 'rgb(var(--c-critical) / <alpha-value>)', soft: 'rgb(var(--c-critical-soft) / <alpha-value>)' },
+        warn: { DEFAULT: 'rgb(var(--c-warn) / <alpha-value>)', soft: 'rgb(var(--c-gold-soft) / <alpha-value>)' },
+        ok: { DEFAULT: 'rgb(var(--c-ok) / <alpha-value>)', soft: 'rgb(var(--c-ok-soft) / <alpha-value>)' },
       },
       boxShadow: { lift: '0 1px 0 rgba(26,27,58,.04), 0 8px 24px -12px rgba(26,27,58,.18)' },
       fontFamily: {

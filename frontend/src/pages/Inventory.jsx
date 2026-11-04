@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import InquiryDrawer from '../components/InquiryDrawer'
 import Notice from '../components/Notice'
+import SavedAlerts from '../components/SavedAlerts'
 import PriceTrend from '../components/PriceTrend'
 import PageHeader from '../components/PageHeader'
 import StatStrip from '../components/StatStrip'
@@ -97,6 +98,8 @@ export default function Inventory() {
         <Choice label="County" value={county} onChange={setCounty} options={(regions || []).map((r) => ({ value: r.county_name, label: r.county_name }))} />
         <Choice label="Crop" value={crop} onChange={setCrop} options={(crops || []).map((c) => ({ value: c.crop_code, label: c.crop_name }))} />
       </div>
+
+      <SavedAlerts crops={crops} regions={regions} />
 
       <StatStrip
         label="Market totals"

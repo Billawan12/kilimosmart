@@ -15,7 +15,7 @@ export default function PhoneScreen({ message, caption }) {
             <>
               <p className="font-bold">KILIMOSMART</p>
               <p className="mt-1">{message.body.replace(/^KILIMOSMART:\s*/, '')}</p>
-              <p className="mt-3 text-[11px] opacity-75">{when(message.created_at)}</p>
+              <p className="mt-3 text-[11px]">{when(message.created_at)}</p>
             </>
           ) : (
             <p className="mt-6 text-center">No messages yet.</p>

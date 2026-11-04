@@ -52,3 +52,4 @@ class FarmerOut(BaseModel):
     cooperative_name: str
     county_name: str
     node_count: int
+    sms_opted_out: bool = False

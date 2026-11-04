@@ -6,6 +6,9 @@ import CommandPalette from './CommandPalette'
 import Icon from './Icon'
 import Assistant from './Assistant'
 import OfflineBanner from './OfflineBanner'
+import Preferences from './Preferences'
+import { useLang } from '../i18n'
+import { applyTheme, getTheme } from '../theme'
 
 const OPERATOR_NAV = [
   { group: 'Fields', items: [
@@ -29,6 +32,7 @@ const ADMIN_NAV = [
   ...OPERATOR_NAV,
   { group: 'Administration', items: [
     { to: '/app/access', label: 'Access requests', icon: 'access', badge: 'pending' },
+    { to: '/app/accounts', label: 'Accounts', icon: 'farmers' },
     { to: '/app/rejections', label: 'Rejected readings', icon: 'rejections' },
     { to: '/app/audit', label: 'Audit trail', icon: 'audit' },
   ] },
@@ -54,6 +58,8 @@ function Mark() {
 
 export default function Layout() {
   const { user, logout } = useAuth()
+  const { t } = useLang()
+  useEffect(() => { applyTheme(getTheme(), true); return () => applyTheme(getTheme(), false) }, [])
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(0)
   const [finder, setFinder] = useState(false)
@@ -89,7 +95,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen lg:flex">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
-        Skip to content
+        {t('Skip to content')}
       </a>
 
       <div className="sticky top-0 z-30 flex items-center justify-between bg-night px-4 py-3 text-white lg:hidden">
@@ -109,14 +115,14 @@ export default function Layout() {
         </div>
         <div className="px-3 pb-3 pt-1">
           <button type="button" onClick={() => { setOpen(false); setFinder(true) }} className="flex w-full items-center gap-3 rounded-lg border border-white/20 px-3 py-2 text-left text-sm text-white/80 hover:bg-white/10">
-            <Icon name="search" className="h-4 w-4" /><span className="flex-1">Search</span>
+            <Icon name="search" className="h-4 w-4" /><span className="flex-1">{t('Search')}</span>
             <kbd className="rounded border border-white/30 px-1.5 py-0.5 text-[11px] text-white/70">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-2">
           {nav.map((g) => (
             <div key={g.group} className="mb-5">
-              <p className="px-3 pb-1.5 text-[13px] font-medium text-white/60">{g.group}</p>
+              <p className="px-3 pb-1.5 text-[13px] font-medium text-white/60">{t(g.group)}</p>
               <ul className="space-y-0.5">
                 {g.items.map((item) => (
                   <li key={item.to}>
@@ -128,7 +134,7 @@ export default function Layout() {
                       }
                     >
                       <Icon name={item.icon} className="h-[18px] w-[18px]" />
-                      <span className="flex-1">{item.label}</span>
+                      <span className="flex-1">{t(item.label)}</span>
                       {item.badge === 'pending' && pending > 0 && (
                         <span className="rounded-full bg-[#E3A93B] px-2 py-0.5 text-xs font-bold text-night"><span className="sr-only">{pending} waiting: </span>{pending}</span>
                       )}
@@ -148,13 +154,14 @@ export default function Layout() {
             </div>
           ))}
         </nav>
+        <Preferences />
         <div className="flex items-center gap-3 border-t border-white/15 px-5 py-4">
           <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-bold">{initials}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{user.full_name}</p>
             <p className="text-xs text-white/70">{ROLE_LABEL[user.role]}</p>
           </div>
-          <button type="button" onClick={logout} className="rounded-lg border border-white/30 p-2 hover:bg-white/10" aria-label="Sign out" title="Sign out">
+          <button type="button" onClick={logout} className="rounded-lg border border-white/30 p-2 hover:bg-white/10" aria-label={t('Sign out')} title={t('Sign out')}>
             <Icon name="signout" className="h-4 w-4" />
           </button>
         </div>

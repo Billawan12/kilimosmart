@@ -11,6 +11,13 @@
     <title>KilimoSmart</title>
   </head>
   <body>
+    <script>
+      /* Apply the saved dark theme before the first paint, but only inside the signed-in app. */
+      try {
+        var t = localStorage.getItem('kilimosmart.theme');
+        if (location.pathname.indexOf('/app') === 0 && (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

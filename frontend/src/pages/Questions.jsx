@@ -111,6 +111,7 @@ export default function Questions() {
                 <div className="min-w-0">
                   <p className="font-semibold leading-snug">{q.farmer_name}</p>
                   <p className="text-sm text-muted">{q.phone_number} · asked {ago(q.created_at)}</p>
+                  {q.opted_out && <p className="mt-1 text-xs font-semibold text-warn">This farmer texted STOP, so your answer will be saved but not sent. Call them instead.</p>}
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${q.status === 'ANSWERED' ? 'bg-ok-soft text-ok' : q.is_overdue ? 'bg-critical-soft text-critical' : 'bg-gold-soft text-warn'}`}>
                   {q.status === 'ANSWERED' ? 'Answered' : q.is_overdue ? 'Past 24 hours' : `Reply by ${when(q.due_at)}`}

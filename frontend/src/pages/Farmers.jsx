@@ -5,6 +5,7 @@ import DataTable from '../components/DataTable'
 import Drawer from '../components/Drawer'
 import Field from '../components/Field'
 import FarmerProfile from '../components/FarmerProfile'
+import ImportFarmers from '../components/ImportFarmers'
 import Notice from '../components/Notice'
 import { useToast } from '../components/Toast'
 import PageHeader from '../components/PageHeader'
@@ -30,6 +31,7 @@ export default function Farmers() {
   const [pageError, setPageError] = useState('')
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   // A link such as /app/farmers?farmer=3 (from the search palette) opens that farmer's profile.
   const wanted = Number(params.get('farmer')) || null
@@ -75,7 +77,7 @@ export default function Farmers() {
   }
 
   const columns = [
-    { key: 'full_name', label: 'Name', render: (r) => <button type="button" className="rounded font-semibold text-river underline decoration-river/30 underline-offset-4 hover:decoration-river" onClick={() => setViewing(r)}>{r.full_name}</button> },
+    { key: 'full_name', label: 'Name', render: (r) => <span><button type="button" className="rounded font-semibold text-river underline decoration-river/30 underline-offset-4 hover:decoration-river" onClick={() => setViewing(r)}>{r.full_name}</button>{r.sms_opted_out && <span className="ml-2 rounded-full bg-gold-soft px-2 py-0.5 text-xs font-semibold text-warn" title="This farmer texted STOP. No SMS is sent to them until they text START.">Texts stopped</span>}</span> },
     { key: 'phone_number', label: 'Phone' },
     { key: 'preferred_language', label: 'Language', render: (r) => LANG[r.preferred_language] || r.preferred_language },
     { key: 'county_name', label: 'County' },
@@ -90,10 +92,12 @@ export default function Farmers() {
 
   return (
     <>
-      <PageHeader title="Farmers" actions={<button type="button" className="btn-primary" onClick={() => open()}>Register farmer</button>}>
+      <PageHeader title="Farmers" actions={<div className="flex gap-2"><button type="button" className="btn-quiet" onClick={() => setImporting(true)}>Import from CSV</button><button type="button" className="btn-primary" onClick={() => open()}>Register farmer</button></div>}>
         Farmers in your cooperative. They receive alerts by SMS and never sign in.
       </PageHeader>
       <Notice>{pageError || error}</Notice>
+
+      {importing && <ImportFarmers admin={admin} coops={coops || []} onClose={() => setImporting(false)} onDone={reload} />}
 
       {viewing && !form && <FarmerProfile farmer={viewing} onClose={closeProfile} onEdit={(f) => { setViewing(null); open({ farmer_id: f.farmer_id, full_name: f.full_name, phone_number: f.phone_number, preferred_language: f.preferred_language }) }} />}
 

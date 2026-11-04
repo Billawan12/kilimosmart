@@ -6,17 +6,18 @@ from app.database import connect, init_schema
 from scripts.seed_data import RULES, TEMPLATES, seed
 
 
-def test_schema_has_20_tables(conn):
+def test_schema_has_24_tables(conn):
     names = {
         r["name"]
         for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
     }
-    assert len(names) == 20
+    assert len(names) == 24
     assert {"users", "farmers", "sensor_nodes", "telemetry_readings", "alert_rules",
             "alert_templates", "alert_events", "sms_messages", "market_listings",
             "ingest_rejections", "crops", "cooperatives", "geographic_regions",
             "buyer_inquiries", "audit_log", "season_tasks", "farmer_questions", "advisory_messages",
-            "email_verifications", "buyer_requests"} == names
+            "email_verifications", "buyer_requests", "alert_acknowledgements", "sms_optouts", "buyer_watches",
+                "inquiry_decisions"} == names
 
 
 def test_foreign_keys_are_enforced(conn):

@@ -13,6 +13,7 @@ import './index.css'
 import App from './App'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './components/Toast'
+import { LangProvider } from './i18n'
 import { registerOffline } from './offline'
 
 registerOffline()
@@ -21,9 +22,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
+        <LangProvider>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </LangProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,

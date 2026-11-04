@@ -26,7 +26,7 @@ export default function MoistureGauge({ value, limit, delay = 0 }) {
   return (
     <svg viewBox={`0 0 ${W + 16} ${H}`} width={W + 16} height={H} role="img" aria-label={`Soil moisture ${value ?? 'unknown'} percent. ${st.word}.`} className="shrink-0">
       <defs><clipPath id={id}><rect x="8" y="2" width={W} height={H - 4} rx="15" /></clipPath></defs>
-      <rect x="8" y="2" width={W} height={H - 4} rx="15" fill="#EEF3F0" stroke="#C5D1CE" strokeWidth="1.5" />
+      <rect x="8" y="2" width={W} height={H - 4} rx="15" className="fill-[rgb(var(--c-gauge-track))] stroke-line" strokeWidth="1.5" />
       <g clipPath={`url(#${id})`}>
         {value != null && (
           <g style={{ transform: `translateY(${up ? H - 2 - level : H + 8}px)`, transition: `transform 1.3s cubic-bezier(.2,.7,.2,1) ${up ? delay : 0}ms, fill 0.6s` }}>
@@ -37,8 +37,8 @@ export default function MoistureGauge({ value, limit, delay = 0 }) {
       </g>
       {limitY != null && (
         <g>
-          <line x1="2" x2={W + 14} y1={limitY} y2={limitY} stroke="#1A1B3A" strokeWidth="2" strokeDasharray="4 3" />
-          <path d={`M0 ${limitY - 4} L6 ${limitY} L0 ${limitY + 4} Z`} fill="#1A1B3A" />
+          <line x1="2" x2={W + 14} y1={limitY} y2={limitY} className="stroke-ink" strokeWidth="2" strokeDasharray="4 3" />
+          <path d={`M0 ${limitY - 4} L6 ${limitY} L0 ${limitY + 4} Z`} className="fill-ink" />
         </g>
       )}
     </svg>

@@ -140,7 +140,7 @@ export default function Season() {
       <div className="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by crop">
         {[['', 'All crops'], ...(crops || []).map((c) => [c.crop_code, c.crop_name])].map(([v, l]) => (
           <button key={v} type="button" aria-pressed={crop === v} onClick={() => setCrop(v)}
-            className={`rounded-full border px-3 py-1 text-sm font-medium ${crop === v ? 'border-ink bg-ink text-white' : 'border-line bg-surface hover:border-ink/40'}`}>{l}</button>
+            className={`rounded-full border px-3 py-1 text-sm font-medium ${crop === v ? 'border-night bg-night text-white' : 'border-line bg-surface hover:border-ink/40'}`}>{l}</button>
         ))}
         {overdue > 0 && <span className="ml-2 text-sm font-semibold text-critical">{plural(overdue, 'reminder is', 'reminders are')} overdue</span>}
       </div>

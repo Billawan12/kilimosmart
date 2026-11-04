@@ -1,4 +1,4 @@
--- KilimoSmart database schema (SQLite, Third Normal Form, 20 tables)
+-- KilimoSmart database schema (SQLite, Third Normal Form, 24 tables)
 -- Telemetry in this project is SIMULATED. See docs/limitations.
 PRAGMA foreign_keys = ON;
 
@@ -267,3 +267,47 @@ CREATE TABLE IF NOT EXISTS buyer_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_requests_status ON buyer_requests (status, crop_id);
 CREATE INDEX IF NOT EXISTS idx_requests_buyer ON buyer_requests (buyer_user_id);
+
+-- 21. A farmer replied OK to an alert -------------------------------------------
+-- One row per alert event. Shown to the cooperative as "farmer confirmed".
+CREATE TABLE IF NOT EXISTS alert_acknowledgements (
+    event_id        INTEGER PRIMARY KEY,
+    farmer_id       INTEGER NOT NULL,
+    acknowledged_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (event_id)  REFERENCES alert_events(event_id),
+    FOREIGN KEY (farmer_id) REFERENCES farmers(farmer_id)
+);
+
+-- 22. Farmers who texted STOP ---------------------------------------------------
+-- Every outbound SMS path skips these numbers until the farmer texts START.
+CREATE TABLE IF NOT EXISTS sms_optouts (
+    farmer_id    INTEGER PRIMARY KEY,
+    opted_out_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (farmer_id) REFERENCES farmers(farmer_id)
+);
+
+-- 23. A buyer's saved alert: tell me when matching stock is listed ----------------
+CREATE TABLE IF NOT EXISTS buyer_watches (
+    watch_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    buyer_user_id INTEGER NOT NULL,
+    crop_id       INTEGER NOT NULL,
+    region_id     INTEGER,                                  -- NULL means any county
+    min_volume_kg REAL NOT NULL CHECK (min_volume_kg > 0 AND min_volume_kg <= 1000000),
+    last_notified_at TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (buyer_user_id) REFERENCES users(user_id),
+    FOREIGN KEY (crop_id)       REFERENCES crops(crop_id),
+    FOREIGN KEY (region_id)     REFERENCES geographic_regions(region_id)
+);
+CREATE INDEX IF NOT EXISTS idx_watches_buyer ON buyer_watches (buyer_user_id);
+
+-- 24. The cooperative's answer to a buyer's offer ---------------------------------
+CREATE TABLE IF NOT EXISTS inquiry_decisions (
+    inquiry_id INTEGER PRIMARY KEY,
+    decision   TEXT NOT NULL CHECK (decision IN ('ACCEPTED', 'DECLINED')),
+    reason     TEXT NOT NULL DEFAULT '' CHECK (length(reason) <= 200),
+    decided_by_user_id INTEGER NOT NULL,
+    decided_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (inquiry_id) REFERENCES buyer_inquiries(inquiry_id),
+    FOREIGN KEY (decided_by_user_id) REFERENCES users(user_id)
+);

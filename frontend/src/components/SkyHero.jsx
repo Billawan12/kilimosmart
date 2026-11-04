@@ -37,7 +37,7 @@ export default function SkyHero({ mode, children }) {
   // The sun (or moon) sits in the right half so it never crosses the text. Higher around midday.
   const sunPos = { dawn: [720, 150], day: [760, 100], dusk: [700, 152], night: [790, 96] }[mode]
   return (
-    <header className={`relative mb-8 min-h-[15.5rem] overflow-hidden rounded-3xl border ${light ? 'border-white/10' : 'border-line'}`} style={{ background: p.top }}>
+    <header className={`${light ? '' : 'force-light '}relative mb-8 min-h-[15.5rem] overflow-hidden rounded-3xl border ${light ? 'border-white/10' : 'border-line'}`} style={{ background: p.top }}>
       <svg viewBox="0 0 1000 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" className="absolute inset-0 h-full w-full">
         <defs>
           <linearGradient id={`sky-${mode}`} x1="0" y1="0" x2="0" y2="1">

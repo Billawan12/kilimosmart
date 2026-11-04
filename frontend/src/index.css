@@ -2,8 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Colour tokens as space-separated RGB so Tailwind can add opacity. The dark set applies when <html> has the "dark" class (app pages only). */
+:root {
+  --c-ground: 243 246 245; --c-surface: 255 255 255; --c-line: 211 220 217; --c-edge: 142 163 160; --c-ink: 26 27 58;
+  --c-muted: 74 85 104; --c-terracotta: 139 58 31; --c-gold: 183 121 31; --c-gold-soft: 251 240 214;
+  --c-river: 14 116 144; --c-river-dark: 11 95 119; --c-river-soft: 224 240 244;
+  --c-critical: 166 61 47; --c-critical-soft: 248 230 226; --c-warn: 122 82 0; --c-ok: 45 107 69; --c-ok-soft: 225 240 231;
+  --c-chart-grid: 214 221 219; --c-gauge-track: 238 243 240;
+  color-scheme: light;
+}
+:root.dark {
+  --c-ground: 13 19 21; --c-surface: 21 30 32; --c-line: 52 66 68; --c-edge: 104 124 124; --c-ink: 232 238 236;
+  --c-muted: 165 179 177; --c-terracotta: 226 140 108; --c-gold: 226 170 70; --c-gold-soft: 58 45 20;
+  --c-river: 52 170 198; --c-river-dark: 38 140 166; --c-river-soft: 17 50 60;
+  --c-critical: 240 128 112; --c-critical-soft: 68 32 29; --c-warn: 236 192 96; --c-ok: 112 200 142; --c-ok-soft: 24 52 36;
+  --c-chart-grid: 52 66 68; --c-gauge-track: 30 42 44;
+  color-scheme: dark;
+}
+:root.dark .force-light, .force-light {
+  --c-ground: 243 246 245; --c-surface: 255 255 255; --c-line: 211 220 217; --c-ink: 26 27 58;
+  --c-muted: 74 85 104; --c-gold: 183 121 31; --c-gold-soft: 251 240 214; --c-river: 14 116 144; --c-river-dark: 11 95 119; --c-river-soft: 224 240 244;
+  --c-critical: 166 61 47; --c-critical-soft: 248 230 226; --c-warn: 122 82 0; --c-ok: 45 107 69; --c-ok-soft: 225 240 231;
+}
+/* Filled badges and buttons are lighter in the dark theme, so their text turns dark to keep the contrast. */
+:root.dark .bg-river, :root.dark .bg-ok, :root.dark .bg-critical, :root.dark .btn-primary { color: #0b1416; }
+:root.dark .btn-primary:hover { color: #0b1416; }
+:root.dark .shadow-lift { box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6); }
+
 @layer base {
-  html { background: theme('colors.ground'); }
+  html { background: rgb(var(--c-ground)); }
   body { @apply font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display text-ink; }
   table { font-variant-numeric: tabular-nums; }
@@ -17,7 +44,7 @@
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
   .btn-primary { @apply btn bg-river text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.18)] hover:bg-river-dark; }
   .btn-quiet { @apply btn border border-line bg-surface text-ink hover:border-river/50 hover:bg-river-soft; }
-  .input { @apply block w-full rounded-lg border border-[#8EA3A0] bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted; }
+  .input { @apply block w-full rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted; }
   .input-error { @apply border-critical; }
   .panel { @apply rounded-xl border border-line bg-surface; }
   .section-title { @apply font-display text-xl font-bold tracking-tight; }

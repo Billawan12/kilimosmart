@@ -13,6 +13,7 @@ import Listings from './pages/Listings'
 import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Nodes from './pages/Nodes'
+import Accounts from './pages/Accounts'
 import AccessRequests from './pages/AccessRequests'
 import RejectedReadings from './pages/RejectedReadings'
 import Reports from './pages/Reports'
@@ -53,6 +54,7 @@ export default function App() {
           </Route>
           <Route element={<ProtectedRoute roles={['ADMIN']} />}>
             <Route path="access" element={<AccessRequests />} />
+            <Route path="accounts" element={<Accounts />} />
             <Route path="rejections" element={<RejectedReadings />} />
             <Route path="audit" element={<AuditTrail />} />
           </Route>

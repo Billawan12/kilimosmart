@@ -37,7 +37,8 @@ JOIN cooperatives c ON c.cooperative_id = t.cooperative_id
 """
 _QUESTION = """
 SELECT q.question_id, q.cooperative_id, q.farmer_id, q.question, q.answer, q.status, q.reply_status, q.created_at, q.answered_at,
-       f.full_name AS farmer_name, f.phone_number, c.name AS cooperative_name
+       f.full_name AS farmer_name, f.phone_number, c.name AS cooperative_name,
+       EXISTS (SELECT 1 FROM sms_optouts o WHERE o.farmer_id = q.farmer_id) AS opted_out
 FROM farmer_questions q
 JOIN farmers f ON f.farmer_id = q.farmer_id
 JOIN cooperatives c ON c.cooperative_id = q.cooperative_id
@@ -216,12 +217,13 @@ def delete_task(task_id: int, conn: sqlite3.Connection = Depends(get_db), user: 
 
 
 def _recipients(conn, task: sqlite3.Row) -> list[sqlite3.Row]:
-    """Farmers of the cooperative who have an active node growing this crop."""
+    """Farmers of the cooperative who have an active node growing this crop and have not texted STOP."""
     return conn.execute(
         """SELECT DISTINCT f.farmer_id, f.phone_number FROM farmers f
            JOIN sensor_nodes n ON n.farmer_id = f.farmer_id AND n.status = 'ACTIVE'
            JOIN crops cr ON cr.crop_id = n.crop_id
-           WHERE f.cooperative_id = ? AND cr.crop_code = ? ORDER BY f.farmer_id""", (task["cooperative_id"], task["crop_code"])).fetchall()
+           WHERE f.cooperative_id = ? AND cr.crop_code = ?
+             AND NOT EXISTS (SELECT 1 FROM sms_optouts o WHERE o.farmer_id = f.farmer_id) ORDER BY f.farmer_id""", (task["cooperative_id"], task["crop_code"])).fetchall()
 
 
 @router.get("/api/v1/season-tasks/{task_id}/recipients")
@@ -237,18 +239,23 @@ def send_task(task_id: int, conn: sqlite3.Connection = Depends(get_db), user: Us
         raise HTTPException(status.HTTP_409_CONFLICT, "Only a scheduled reminder can be sent.")
     people = _recipients(conn, task)
     if not people:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"No farmer in this cooperative has an active {task['crop_name']} node, so nobody would receive this.")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"No farmer in this cooperative has an active {task['crop_name']} node and still wants texts, so nobody would receive this.")
     body = f"KILIMOSMART: {task['message']}"
     sent = sum(_deliver(conn, provider, kind="SEASON", task_id=task_id, farmer_id=p["farmer_id"], phone=p["phone_number"], body=body) for p in people)
     conn.execute("UPDATE season_tasks SET status = 'SENT', sent_at = datetime('now') WHERE task_id = ?", (task_id,))
     conn.commit()
-    audit.info("season_task_sent task=%s sent=%s failed=%s by_user=%s", task_id, sent, len(people) - sent, user.user_id)
-    return dict(_own_task(conn, task_id, user))
+    skipped = conn.execute(
+        """SELECT COUNT(DISTINCT f.farmer_id) FROM farmers f JOIN sensor_nodes n ON n.farmer_id = f.farmer_id AND n.status = 'ACTIVE'
+           JOIN crops cr ON cr.crop_id = n.crop_id JOIN sms_optouts o ON o.farmer_id = f.farmer_id
+           WHERE f.cooperative_id = ? AND cr.crop_code = ?""", (task["cooperative_id"], task["crop_code"])).fetchone()[0]
+    audit.info("season_task_sent task=%s sent=%s failed=%s skipped_opted_out=%s by_user=%s", task_id, sent, len(people) - sent, skipped, user.user_id)
+    return {**dict(_own_task(conn, task_id, user)), "skipped_opted_out": skipped}
 
 
 # ---------------------------------------------------------------- farmer questions
 def _question_dict(r: sqlite3.Row) -> dict:
     d = dict(r)
+    d["opted_out"] = bool(d.get("opted_out"))
     created = datetime.fromisoformat(d["created_at"]).replace(tzinfo=timezone.utc)
     d["due_at"] = (created + timedelta(hours=ANSWER_WINDOW_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
     end = datetime.fromisoformat(d["answered_at"]).replace(tzinfo=timezone.utc) if d["answered_at"] else datetime.now(timezone.utc)
@@ -287,7 +294,11 @@ def answer_question(question_id: int, body: AnswerIn, conn: sqlite3.Connection =
     q = _own_question(conn, question_id, user)
     if q["status"] == "ANSWERED":
         raise HTTPException(status.HTTP_409_CONFLICT, "This question already has an answer.")
-    ok = _deliver(conn, provider, kind="ANSWER", question_id=question_id, farmer_id=q["farmer_id"], phone=q["phone_number"], body=f"KILIMOSMART: {body.answer}")
+    if q["opted_out"]:  # the farmer texted STOP: keep the answer on record but send nothing
+        ok = False
+        audit.info("answer_not_sent_opted_out question=%s", question_id)
+    else:
+        ok = _deliver(conn, provider, kind="ANSWER", question_id=question_id, farmer_id=q["farmer_id"], phone=q["phone_number"], body=f"KILIMOSMART: {body.answer}")
     conn.execute("UPDATE farmer_questions SET answer = ?, status = 'ANSWERED', reply_status = ?, answered_at = datetime('now') WHERE question_id = ?",
                  (body.answer, "SENT" if ok else "FAILED", question_id))
     conn.commit()
