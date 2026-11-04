@@ -144,3 +144,14 @@
   .panel { box-shadow: none !important; break-inside: avoid; }
   a { text-decoration: none !important; color: inherit !important; }
 }
+
+/* Arabic, written right to left. Spaced-out letters break the joins between Arabic letters, so spacing is switched off. */
+html[dir="rtl"] *, html[dir="rtl"] *::before, html[dir="rtl"] *::after { letter-spacing: 0 !important; }
+html[dir="rtl"] body { font-family: 'Noto Sans Arabic', Inter, system-ui, sans-serif; }
+/* Charts, phone numbers, codes and other left-to-right content keep their own direction. */
+[dir="rtl"] .ltr, [dir="rtl"] code, [dir="rtl"] kbd, [dir="rtl"] svg.chart { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+@keyframes drawer-in-rtl { from { transform: translateX(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  [dir="rtl"] .drawer-panel { animation-name: drawer-in-rtl; }
+}

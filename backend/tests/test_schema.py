@@ -36,7 +36,7 @@ def test_seed_counts_match_the_plan(conn):
     assert count("farmers") == 20
     assert count("sensor_nodes") == 4
     assert count("alert_rules") == 6
-    assert count("alert_templates") == 4
+    assert count("alert_templates") == 6
     roles = {r["role"]: r["n"] for r in conn.execute("SELECT role, COUNT(*) AS n FROM users GROUP BY role")}
     assert roles == {"ADMIN": 1, "OPERATOR": 2, "BUYER": 2}
 

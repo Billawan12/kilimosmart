@@ -5,7 +5,7 @@ import Field from '../components/Field'
 import { homeFor, useAuth } from '../context/AuthContext'
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
-const DEMO_EMAILS = [
+const TEST_EMAILS = [
   'operator.juba@kilimosmart.example',
   'operator.bor@kilimosmart.example',
   'buyer1@kilimosmart.example',
@@ -134,10 +134,10 @@ export default function Login() {
 
           {import.meta.env.DEV && (
             <details className="rounded-md border border-line bg-surface p-3 text-sm">
-              <summary className="cursor-pointer font-semibold">Demo accounts (development only)</summary>
+              <summary className="cursor-pointer font-semibold">Test accounts (development only)</summary>
               <p className="mt-2 text-muted">The password is SEED_PASSWORD in backend/.env.</p>
               <ul className="mt-2 space-y-1">
-                {DEMO_EMAILS.map((addr) => (
+                {TEST_EMAILS.map((addr) => (
                   <li key={addr}>
                     <button type="button" className="text-left text-river underline" onClick={() => setEmail(addr)}>{addr}</button>
                   </li>

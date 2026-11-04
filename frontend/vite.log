@@ -1,0 +1,30 @@
+
+  VITE v5.4.21  ready in 221 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+8:19:35 AM [vite] hmr update /src/pages/Dashboard.jsx, /src/index.css
+8:20:01 AM [vite] hmr update /src/index.css
+8:20:25 AM [vite] hmr update /src/components/StatStrip.jsx, /src/index.css
+8:20:25 AM [vite] hmr update /src/pages/Inventory.jsx, /src/index.css
+8:20:38 AM [vite] hmr update /src/index.css
+8:20:38 AM [vite] hmr update /src/pages/Inventory.jsx, /src/index.css
+8:20:38 AM [vite] hmr update /src/pages/AccessRequests.jsx, /src/index.css
+8:20:59 AM [vite] hmr update /src/pages/Reports.jsx, /src/index.css
+8:21:50 AM [vite] hmr update /src/components/StatStrip.jsx, /src/index.css
+8:30:48 AM [vite] hmr update /src/index.css
+8:30:57 AM [vite] hmr update /src/components/MoistureGauge.jsx, /src/index.css
+8:31:10 AM [vite] hmr update /src/pages/Dashboard.jsx, /src/index.css
+8:31:43 AM [vite] hmr update /src/components/SkyHero.jsx, /src/index.css
+8:32:17 AM [vite] hmr update /src/components/SkyHero.jsx, /src/index.css
+8:32:17 AM [vite] hmr update /src/pages/Dashboard.jsx, /src/index.css
+8:32:40 AM [vite] hmr update /src/pages/Nodes.jsx, /src/index.css
+8:32:40 AM [vite] hmr update /src/components/ReadingsPanel.jsx, /src/index.css
+8:32:48 AM [vite] hmr update /src/pages/Nodes.jsx, /src/index.css
+8:32:48 AM [vite] hmr update /src/pages/Farmers.jsx, /src/index.css
+8:32:48 AM [vite] hmr update /src/pages/Listings.jsx, /src/index.css
+8:33:44 AM [vite] hmr update /src/components/LineChart.jsx, /src/index.css
+8:33:44 AM [vite] hmr update /src/components/ReadingsPanel.jsx, /src/index.css
+8:33:44 AM [vite] hmr update /src/pages/Inventory.jsx, /src/index.css
+8:35:25 AM [vite] hmr update /src/pages/Dashboard.jsx, /src/index.css
+8:35:25 AM [vite] hmr update /src/components/SkyHero.jsx, /src/index.css

@@ -47,7 +47,7 @@ class ImportIn(BaseModel):
 
 @router.post("/import")
 def import_farmers(body: ImportIn, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
-    """Add many farmers from CSV text. Columns: full_name, phone_number, optional preferred_language (en or jba).
+    """Add many farmers from CSV text. Columns: full_name, phone_number, optional preferred_language (en or ar).
 
     Good rows are added and bad rows are reported with their line number, so a typo in one row does not
     block the other 199. With dry_run, nothing is saved and the same report is returned.

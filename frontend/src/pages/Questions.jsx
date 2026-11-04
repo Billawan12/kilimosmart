@@ -98,7 +98,7 @@ export default function Questions() {
           <button key={v} type="button" aria-pressed={show === v} onClick={() => setShow(v)}
             className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${show === v ? 'border-night bg-night text-white' : 'border-line bg-surface hover:border-river/60 hover:bg-river-soft'}`}>{l}</button>
         ))}
-        {late > 0 && <span className="ml-2 text-sm font-semibold text-critical">{plural(late, 'question is', 'questions are')} past 24 hours</span>}
+        {late > 0 && <span className="ml-2 text-sm font-semibold text-critical">{`${plural(late, 'question is', 'questions are')} past 24 hours`}</span>}
       </div>
 
       {loading && !rows ? <p className="text-muted">Loading…</p> : shown.length === 0 ? (

@@ -14,7 +14,8 @@ from app.services.sms import SmsProvider
 
 OPS = {"LT": operator.lt, "LTE": operator.le, "GT": operator.gt, "GTE": operator.ge}
 VALUE_COLUMN = {"SOIL_MOISTURE": "soil_moisture_percentage", "TEMPERATURE": "ambient_temperature_c", "AGRONOMIC_INDEX": "agronomic_index"}
-SMS_LIMIT = 160
+SMS_LIMIT = 160          # one text of plain letters
+SMS_LIMIT_ARABIC = 134   # Arabic needs the wider character set, which fits 67 letters a part; two parts at most
 
 
 @dataclass
@@ -33,8 +34,13 @@ def parse_time(ts: str) -> datetime:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
+def sms_limit(body: str) -> int:
+    """Plain letters fit 160 to a text. Any Arabic letter switches the whole text to the wider set (67 to a part)."""
+    return SMS_LIMIT if body.isascii() else SMS_LIMIT_ARABIC
+
+
 def _template_body(conn: sqlite3.Connection, rule: sqlite3.Row, language: str) -> str:
-    """Pick the farmer's language when a reviewed template exists, otherwise fall back to the rule's own.
+    """Pick the farmer's language when a template exists for it, otherwise fall back to the rule's own.
 
     A template still marked as a placeholder is never sent to a farmer.
     """
@@ -72,8 +78,9 @@ def queue_alerts(conn: sqlite3.Connection, reading_id: int, provider_name: str, 
         if _cooling_down(conn, r["node_id"], rule["rule_id"], reading_id, this_time, cooldown_hours):
             continue
         body = _template_body(conn, rule, r["preferred_language"]).replace("{value}", f"{value:.1f}")
-        if len(body) > SMS_LIMIT:
-            body = body[: SMS_LIMIT - 3] + "..."
+        limit = sms_limit(body)
+        if len(body) > limit:
+            body = body[: limit - 3] + "..."
         event_id = conn.execute("INSERT INTO alert_events(reading_id, rule_id, farmer_id) VALUES (?, ?, ?)", (reading_id, rule["rule_id"], r["farmer_id"])).lastrowid
         if conn.execute("SELECT 1 FROM sms_optouts WHERE farmer_id = ?", (r["farmer_id"],)).fetchone():
             continue  # the alert is on record for the cooperative, but the farmer asked for no texts, so none is queued

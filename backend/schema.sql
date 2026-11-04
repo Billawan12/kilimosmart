@@ -311,3 +311,6 @@ CREATE TABLE IF NOT EXISTS inquiry_decisions (
     FOREIGN KEY (inquiry_id) REFERENCES buyer_inquiries(inquiry_id),
     FOREIGN KEY (decided_by_user_id) REFERENCES users(user_id)
 );
+
+-- Farmers who were set to the earlier second language now use Modern Standard Arabic (safe to run again).
+UPDATE farmers SET preferred_language = 'ar' WHERE preferred_language = 'jba';

@@ -6,7 +6,7 @@ const THEME_LABEL = { system: 'Match device', light: 'Light', dark: 'Dark' }
 
 /** Theme and language, kept together at the foot of the sidebar. */
 export default function Preferences() {
-  const { lang, setLang, draft } = useLang()
+  const { lang, setLang } = useLang()
   const [theme, setTheme] = useState(getTheme)
   useEffect(() => {
     applyTheme(theme)
@@ -35,7 +35,6 @@ export default function Preferences() {
         <select id="lang" value={lang} onChange={(e) => setLang(e.target.value)} className="w-full rounded-lg border border-white/30 bg-night px-2 py-1.5 text-sm text-white">
           {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {draft && <p className="mt-2 text-xs leading-snug text-white/75">Draft, not reviewed by a fluent speaker. Only a few words are translated so far; everything else stays in English. SMS to farmers is not affected.</p>}
       </div>
     </details>
   )

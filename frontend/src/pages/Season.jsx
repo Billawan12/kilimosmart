@@ -8,10 +8,11 @@ import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useLoad } from '../hooks/useLoad'
 import { apiErrors, plural, smsLength } from '../utils'
+import { locale } from '../i18n'
 
 const PREFIX = 'KILIMOSMART: '
-const day = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const month = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+const day = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
+const month = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
 const iso = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10) }
 const BLANK = { crop_code: '', title: '', message: '', due_date: iso(7), cooperative_id: '' }
 
@@ -142,7 +143,7 @@ export default function Season() {
           <button key={v} type="button" aria-pressed={crop === v} onClick={() => setCrop(v)}
             className={`rounded-full border px-3 py-1 text-sm font-medium ${crop === v ? 'border-night bg-night text-white' : 'border-line bg-surface hover:border-ink/40'}`}>{l}</button>
         ))}
-        {overdue > 0 && <span className="ml-2 text-sm font-semibold text-critical">{plural(overdue, 'reminder is', 'reminders are')} overdue</span>}
+        {overdue > 0 && <span className="ml-2 text-sm font-semibold text-critical">{`${plural(overdue, 'reminder is', 'reminders are')} overdue`}</span>}
       </div>
 
       {loading && !tasks ? <p className="text-muted">Loading…</p> : list.length === 0 ? (
@@ -163,7 +164,7 @@ export default function Season() {
                     <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>
                   </div>
                   <p className="mt-3 flex-1 rounded-lg bg-ground px-3 py-2 text-sm">{t.message}</p>
-                  {t.failed_count > 0 && <p className="mt-2 text-xs font-semibold text-critical">{plural(t.failed_count, 'text', 'texts')} failed to send.</p>}
+                  {t.failed_count > 0 && <p className="mt-2 text-xs font-semibold text-critical">{`${plural(t.failed_count, 'text', 'texts')} failed to send.`}</p>}
                   {t.status === 'SCHEDULED' && (
                     <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
                       <button type="button" className="btn-primary px-3 py-1.5" onClick={() => beginSend(t)}>Send now</button>

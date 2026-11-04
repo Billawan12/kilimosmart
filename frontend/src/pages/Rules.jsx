@@ -21,9 +21,9 @@ const BLANK = { crop_code: '', metric: 'SOIL_MOISTURE', operator: 'LT', threshol
 
 const isPlaceholder = (body) => /\[PLACEHOLDER/i.test(body || '')
 const templateName = (key) => {
-  const [, base, loc] = key.match(/^(.*)_(en|jba)$/) || [null, key, '']
+  const [, base, loc] = key.match(/^(.*)_(en|ar)$/) || [null, key, '']
   const words = base.replaceAll('_', ' ')
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${loc ? ` (${loc === 'en' ? 'English' : 'Juba Arabic'})` : ''}`
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${loc ? ` (${loc === 'en' ? 'English' : 'Arabic'})` : ''}`
 }
 /** A believable value just past the limit, so the preview reads like a real alert. */
 function sampleValue(op, threshold, metric) {
@@ -48,7 +48,7 @@ function Preview({ form, templates }) {
       </p>
       {len.parts > 1 && <p className="mt-1 text-center text-sm text-warn">This is longer than one text message. Longer alerts cost more to send and can arrive in pieces.</p>}
       {len.unicode && <p className="mt-1 text-center text-sm text-warn">It uses characters that shrink each message to 70 characters.</p>}
-      {isPlaceholder(tpl.body) && <p className="mt-3 rounded-md border border-gold/40 bg-gold-soft px-3 py-2 text-sm text-warn">This message is a placeholder. A fluent Juba Arabic speaker must write and check it before farmers receive it.</p>}
+      {isPlaceholder(tpl.body) && <p className="mt-3 rounded-md border border-gold/40 bg-gold-soft px-3 py-2 text-sm text-warn">This message is a placeholder. It is never sent to a farmer: they get the English text instead.</p>}
     </div>
   )
 }

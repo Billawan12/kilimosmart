@@ -140,7 +140,7 @@ export default function Wanted() {
           ))}
         </ul>
       )}
-      {buyer && rows && <p className="mt-4 text-sm text-muted">{plural(open.length, 'open request', 'open requests')} of 5 allowed.</p>}
+      {buyer && rows && <p className="mt-4 text-sm text-muted">{`${plural(open.length, 'open request', 'open requests')} of 5 allowed.`}</p>}
 
       {form && (
         <Drawer title="Post a request" subtitle="Cooperatives see the crop, amount, county and your name and email. They reply by email." onClose={() => setForm(null)}>

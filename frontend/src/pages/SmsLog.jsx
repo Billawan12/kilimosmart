@@ -9,6 +9,7 @@ import StatStrip from '../components/StatStrip'
 import StatusBadge from '../components/StatusBadge'
 import { useLoad } from '../hooks/useLoad'
 import { smsLength } from '../utils'
+import { locale } from '../i18n'
 
 const title = (body) => (body.replace(/^KILIMOSMART:\s*/, '').split(/\.\s/)[0] || body).replace(/\.$/, '')
 const asDate = (ts) => new Date(/Z|[+-]\d\d:?\d\d$/.test(ts) ? ts : ts.replace(' ', 'T') + 'Z')
@@ -18,9 +19,9 @@ const dayLabel = (ts) => {
   const yest = new Date(now); yest.setDate(now.getDate() - 1)
   if (key(d) === key(now)) return 'Today'
   if (key(d) === key(yest)) return 'Yesterday'
-  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  return d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
 }
-const clock = (ts) => asDate(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+const clock = (ts) => asDate(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 const STATUSES = [['', 'All'], ['SENT', 'Sent'], ['QUEUED', 'Queued'], ['FAILED', 'Failed']]
 
 export default function SmsLog() {

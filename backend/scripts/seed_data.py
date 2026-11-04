@@ -1,4 +1,4 @@
-"""Load demonstration data. Safe to run more than once.   Run from backend/:  python -m scripts.seed_data
+"""Load starting data. Safe to run more than once.   Run from backend/:  python -m scripts.seed_data
 
 All people, phone numbers and cooperatives below are SYNTHETIC. Telemetry is SIMULATED.
 Passwords come from SEED_PASSWORD (development only). The node keys listed here are
@@ -16,7 +16,7 @@ from app.security.node_keys import hash_node_key  # noqa: E402
 from app.security.passwords import hash_password  # noqa: E402
 
 REGIONS = [("Central Equatoria", "Juba"), ("Jonglei", "Bor")]
-COOPERATIVES = [("Juba Farmers Cooperative (demo)", "Juba"), ("Bor Farmers Cooperative (demo)", "Bor")]
+COOPERATIVES = [("Juba Farmers Cooperative", "Juba"), ("Bor Farmers Cooperative", "Bor")]
 CROPS = [("SORGHUM", "Sorghum"), ("GROUNDNUT", "Groundnut")]
 
 # Starting wording only: review with an agronomist before any real use.
@@ -27,8 +27,12 @@ TEMPLATES = [
      "KILIMOSMART: High temperature ({value}C). Water early or late in the day and shade seedlings if you can. Reply not required."),
     ("nutrient_low_en", "en",
      "KILIMOSMART: Nutrient index low ({value}). Ask your cooperative about compost or manure. Reply not required."),
-    ("moisture_low_jba", "jba",
-     "[PLACEHOLDER: to be written and checked by a fluent Juba Arabic speaker] KILIMOSMART: {value}%"),
+    ("moisture_low_ar", "ar",
+     "كيلموسمارت: رطوبة التربة منخفضة ({value}%). اروِ الحقل أو غطِّ التربة إن توفر الماء. لا حاجة للرد."),
+    ("heat_stress_ar", "ar",
+     "كيلموسمارت: الحرارة مرتفعة ({value} مئوية). اسقِ في الصباح الباكر أو المساء وظلّل الشتلات إن أمكن. لا حاجة للرد."),
+    ("nutrient_low_ar", "ar",
+     "كيلموسمارت: مؤشر المغذيات منخفض ({value}). اسأل تعاونيتك عن السماد العضوي. لا حاجة للرد."),
 ]
 
 # (crop_code, metric, operator, threshold, severity, template_key)
@@ -44,10 +48,10 @@ RULES = [
 # (email, full_name, role, cooperative county or None)
 USERS = [
     ("admin@kilimosmart.example", "System Administrator", "ADMIN", None),
-    ("operator.juba@kilimosmart.example", "Juba Operator (demo)", "OPERATOR", "Juba"),
-    ("operator.bor@kilimosmart.example", "Bor Operator (demo)", "OPERATOR", "Bor"),
-    ("buyer1@kilimosmart.example", "Wholesale Buyer One (demo)", "BUYER", None),
-    ("buyer2@kilimosmart.example", "Wholesale Buyer Two (demo)", "BUYER", None),
+    ("operator.juba@kilimosmart.example", "Juba Operator", "OPERATOR", "Juba"),
+    ("operator.bor@kilimosmart.example", "Bor Operator", "OPERATOR", "Bor"),
+    ("buyer1@kilimosmart.example", "Wholesale Buyer One", "BUYER", None),
+    ("buyer2@kilimosmart.example", "Wholesale Buyer Two", "BUYER", None),
 ]
 
 FIRST = ["Achol", "Deng", "Nyibol", "Garang", "Ayen", "Majok", "Nyandeng", "Kuol", "Adut", "Mading"]
@@ -86,6 +90,11 @@ def farmer_rows(county: str) -> list[tuple[str, str]]:
 def seed(conn: sqlite3.Connection) -> dict[str, int]:
     password = os.environ.get("SEED_PASSWORD", "ChangeMe-Dev-2026!")
     cur = conn.cursor()
+
+    # An earlier load added "(demo)" to some names and a placeholder second-language text. Tidy both, safe to repeat.
+    cur.execute("UPDATE cooperatives SET name = TRIM(REPLACE(name, '(demo)', ''))")
+    cur.execute("UPDATE users SET full_name = TRIM(REPLACE(full_name, '(demo)', ''))")
+    cur.execute("DELETE FROM alert_templates WHERE locale = 'jba' AND template_id NOT IN (SELECT template_id FROM alert_rules)")
 
     for state, county in REGIONS:
         cur.execute("INSERT OR IGNORE INTO geographic_regions(state_name, county_name) VALUES (?, ?)", (state, county))

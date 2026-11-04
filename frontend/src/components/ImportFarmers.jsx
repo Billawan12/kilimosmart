@@ -6,7 +6,7 @@ import Field from './Field'
 import Notice from './Notice'
 import { useToast } from './Toast'
 
-const EXAMPLE = 'full_name,phone_number,preferred_language\nAcuil Deng,+211911000001,en\nNyibol Majok,+211911000002,jba'
+const EXAMPLE = 'full_name,phone_number,preferred_language\nAcuil Deng,+211911000001,en\nNyibol Majok,+211911000002,ar'
 
 /** Paste a list or choose a .csv file. "Check" shows what would happen; "Import" saves the good rows. */
 export default function ImportFarmers({ admin, coops, onClose, onDone }) {
@@ -41,7 +41,7 @@ export default function ImportFarmers({ admin, coops, onClose, onDone }) {
     <Drawer title="Import farmers from CSV" subtitle="Add up to 200 farmers at once. Rows with a problem are skipped and listed." onClose={onClose} wide>
       <div className="grid gap-5">
         <Notice>{error}</Notice>
-        <p className="text-sm text-muted">The first line must name the columns. <code>preferred_language</code> is optional: <code>en</code> or <code>jba</code>. Phone numbers are +211 followed by 9 digits.</p>
+        <p className="text-sm text-muted">The first line must name the columns. <code>preferred_language</code> is optional: <code>en</code> or <code>ar</code>. Phone numbers are +211 followed by 9 digits.</p>
         <pre className="overflow-x-auto rounded-lg bg-ground px-4 py-3 text-xs">{EXAMPLE}</pre>
         {admin && (
           <Field label="Cooperative">

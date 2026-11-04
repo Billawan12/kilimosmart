@@ -1,6 +1,7 @@
 import { ssp } from '../utils'
+import { locale } from '../i18n'
 
-const day = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const day = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 
 /** Average asking price over time for one crop. Needs listings on at least three different days to say anything. */
 export default function PriceTrend({ points, color = '#0E7490' }) {

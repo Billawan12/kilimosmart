@@ -19,7 +19,7 @@ class FarmerIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     full_name: Name
     phone_number: str
-    preferred_language: Literal["en", "jba"] = "en"
+    preferred_language: Literal["en", "ar"] = "en"
     cooperative_id: int | None = None
 
     _phone = field_validator("phone_number")(_check_phone)
@@ -29,7 +29,7 @@ class FarmerPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     full_name: Name | None = None
     phone_number: str | None = None
-    preferred_language: Literal["en", "jba"] | None = None
+    preferred_language: Literal["en", "ar"] | None = None
 
     @field_validator("phone_number")
     @classmethod

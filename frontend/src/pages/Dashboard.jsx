@@ -11,9 +11,10 @@ import StatusBadge from '../components/StatusBadge'
 import { useAuth } from '../context/AuthContext'
 import { useLoad } from '../hooks/useLoad'
 import { ago, greeting, plural, when } from '../utils'
+import { locale } from '../i18n'
 
 const SILENT_HOURS = 24
-const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+const today = () => new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
 const hoursSince = (ts) => (ts ? (Date.now() - new Date(ts).getTime()) / 3600000 : Infinity)
 /** "KILIMOSMART: Soil moisture low (19.8%). Irrigate..." becomes "Soil moisture low (19.8%)". */
 const alertTitle = (body) => (body.replace(/^KILIMOSMART:\s*/, '').split(/\.\s/)[0] || body).replace(/\.$/, '')
@@ -116,7 +117,7 @@ export default function Dashboard() {
 
       {admin && waiting > 0 && (
         <Link to="/app/access" className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-gold/40 bg-gold-soft px-5 py-3 text-sm font-semibold text-warn hover:border-gold">
-          <span>{plural(waiting, 'buyer is', 'buyers are')} waiting for you to approve their access.</span>
+          <span>{`${plural(waiting, 'buyer is', 'buyers are')} waiting for you to approve their access.`}</span>
           <span className="underline underline-offset-4">Review requests</span>
         </Link>
       )}
@@ -139,7 +140,7 @@ export default function Dashboard() {
           </div>
           <div className="shrink-0 text-right text-sm">
             <button type="button" onClick={refresh} className="font-semibold text-river underline underline-offset-4">Refresh now</button>
-            <p className="mt-0.5 text-muted">{updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+            <p className="mt-0.5 text-muted">{updatedAt ? `Updated ${updatedAt.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
           </div>
         </div>
         {list.length === 0 ? (

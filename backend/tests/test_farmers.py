@@ -43,11 +43,11 @@ def test_search_treats_wildcards_literally_and_resists_injection(client, conn):
 
 def test_create_a_farmer(client):
     h = auth(client, JUBA)
-    r = client.post("/api/v1/farmers", json={"full_name": "  Akuol Deng  ", "phone_number": "+211911111111", "preferred_language": "jba"}, headers=h)
+    r = client.post("/api/v1/farmers", json={"full_name": "  Akuol Deng  ", "phone_number": "+211911111111", "preferred_language": "ar"}, headers=h)
     assert r.status_code == 201
     body = r.json()
     assert body["full_name"] == "Akuol Deng" and body["cooperative_id"] == 1 and body["county_name"] == "Juba" and body["node_count"] == 0
-    assert body["preferred_language"] == "jba"
+    assert body["preferred_language"] == "ar"
     assert len(client.get("/api/v1/farmers", headers=h).json()) == 11
 
 
@@ -96,7 +96,7 @@ def test_update_a_farmer(client):
     h = auth(client, JUBA)
     r = client.patch("/api/v1/farmers/3", json={"full_name": "Nyibol Chol Mayen", "phone_number": "+211922222222"}, headers=h)
     assert r.status_code == 200 and r.json()["full_name"] == "Nyibol Chol Mayen" and r.json()["phone_number"] == "+211922222222"
-    assert client.patch("/api/v1/farmers/3", json={"preferred_language": "jba"}, headers=h).json()["preferred_language"] == "jba"
+    assert client.patch("/api/v1/farmers/3", json={"preferred_language": "ar"}, headers=h).json()["preferred_language"] == "ar"
 
 
 @pytest.mark.parametrize("body", [{}, {"phone_number": "12345"}, {"full_name": "A"}, {"preferred_language": "xx"}, {"cooperative_id": 2}])

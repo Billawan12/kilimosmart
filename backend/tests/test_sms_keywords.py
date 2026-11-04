@@ -110,3 +110,50 @@ def test_a_broken_gateway_does_not_break_the_inbound_call(client, conn):
             raise RuntimeError("down")
     client.app.dependency_overrides[get_sms_provider] = lambda: Boom()
     assert post(client, juba_farmer(conn)["phone_number"], "HELP").status_code == 200
+
+
+@pytest.mark.parametrize("word, expect", [("نعم", "سجّلنا"), ("  نَعَم! ", "سجّلنا"), ("OK", "noted")])
+def test_ok_in_arabic_or_english_confirms_and_replies_in_that_language(client, conn, sms, word, expect):
+    alert_for_juba(client, sms)
+    phone = conn.execute("SELECT f.phone_number FROM alert_events e JOIN farmers f ON f.farmer_id = e.farmer_id LIMIT 1").fetchone()[0]
+    post(client, phone, word)
+    assert conn.execute("SELECT COUNT(*) FROM alert_acknowledgements").fetchone()[0] == 1
+    assert expect in sms.sent[-1][1]
+
+
+def test_arabic_digits_count_as_numbers(client, conn, sms):
+    f = juba_farmer(conn)
+    post(client, f["phone_number"], "١")
+    assert "كيلموسمارت" in sms.sent[-1][1]
+
+
+def test_price_in_arabic_names_the_crops_in_arabic(client, conn, sms):
+    f = juba_farmer(conn)
+    post(client, f["phone_number"], "سعر")
+    body = sms.sent[-1][1]
+    assert body.startswith("كيلموسمارت") and "ذرة رفيعة" in body and "فول سوداني" in body and "جنيه" in body
+
+
+def test_stop_and_start_work_in_arabic(client, conn, sms):
+    f = juba_farmer(conn)
+    post(client, f["phone_number"], "إيقاف")
+    assert conn.execute("SELECT COUNT(*) FROM sms_optouts WHERE farmer_id = ?", (f["farmer_id"],)).fetchone()[0] == 1
+    assert "لن تصلك" in sms.sent[-1][1]
+    post(client, f["phone_number"], "ابدأ")
+    assert conn.execute("SELECT COUNT(*) FROM sms_optouts WHERE farmer_id = ?", (f["farmer_id"],)).fetchone()[0] == 0
+
+
+def test_a_farmer_who_chose_arabic_gets_arabic_help_even_for_an_english_word(client, conn, sms):
+    f = juba_farmer(conn)
+    conn.execute("UPDATE farmers SET preferred_language = 'ar' WHERE farmer_id = ?", (f["farmer_id"],))
+    conn.commit()
+    post(client, f["phone_number"], "HELP")
+    assert sms.sent[-1][1].startswith("كيلموسمارت")
+
+
+def test_the_arabic_replies_each_fit_two_text_parts():
+    from app.routers.sms_inbound import MSG
+    for key, text in MSG["ar"].items():
+        if key not in ("prices", "price_part"):
+            assert len(text) <= 134, key
+

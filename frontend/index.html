@@ -12,6 +12,8 @@
   </head>
   <body>
     <script>
+      /* Set the saved language and its direction before the first paint. */
+      try { if (localStorage.getItem('kilimosmart.lang') === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; } } catch (e) {}
       /* Apply the saved dark theme before the first paint, but only inside the signed-in app. */
       try {
         var t = localStorage.getItem('kilimosmart.theme');

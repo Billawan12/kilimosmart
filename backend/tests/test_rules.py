@@ -15,7 +15,7 @@ def test_staff_can_read_the_rules_and_templates_but_buyers_cannot(client):
     for email in (JUBA, ADMIN):
         rules = client.get("/api/v1/rules", headers=auth(client, email)).json()
         assert len(rules) == 6 and all(r["template_body"] for r in rules)
-    assert len(client.get("/api/v1/rules/templates", headers=auth(client, JUBA)).json()) == 4
+    assert len(client.get("/api/v1/rules/templates", headers=auth(client, JUBA)).json()) == 6
     assert client.get("/api/v1/rules", headers=auth(client, BUYER)).status_code == 403
     assert client.get("/api/v1/rules").status_code == 401
 

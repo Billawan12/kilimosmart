@@ -1,7 +1,7 @@
 """Bulk farmer import from CSV text."""
 from tests.conftest import ADMIN, BUYER, JUBA, auth
 
-GOOD = "full_name,phone_number,preferred_language\nAcuil Deng,+211911000001,en\nNyibol Majok,+211911000002,jba\n"
+GOOD = "full_name,phone_number,preferred_language\nAcuil Deng,+211911000001,en\nNyibol Majok,+211911000002,ar\n"
 
 
 def imp(client, text, who=JUBA, **extra):
@@ -18,7 +18,7 @@ def test_good_rows_are_added_to_the_operators_cooperative(client, conn):
     assert r.status_code == 200 and r.json()["added"] == 2 and r.json()["errors"] == []
     assert count(conn) == before + 2
     row = conn.execute("SELECT f.preferred_language, u.email FROM farmers f JOIN users u ON u.user_id = f.created_by_user_id WHERE phone_number = '+211911000002'").fetchone()
-    assert row["preferred_language"] == "jba" and row["email"] == JUBA
+    assert row["preferred_language"] == "ar" and row["email"] == JUBA
 
 
 def test_bad_rows_are_reported_by_line_and_good_rows_still_go_in(client, conn):

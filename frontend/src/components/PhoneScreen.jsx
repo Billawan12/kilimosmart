@@ -13,8 +13,8 @@ export default function PhoneScreen({ message, caption }) {
           </div>
           {message ? (
             <>
-              <p className="font-bold">KILIMOSMART</p>
-              <p className="mt-1">{message.body.replace(/^KILIMOSMART:\s*/, '')}</p>
+              <p className="font-bold" dir="ltr" translate="no">KILIMOSMART</p>
+              <p className="mt-1" dir="auto" translate="no">{message.body.replace(/^KILIMOSMART:\s*/, '')}</p>
               <p className="mt-3 text-[11px]">{when(message.created_at)}</p>
             </>
           ) : (

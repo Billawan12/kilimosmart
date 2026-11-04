@@ -12,10 +12,10 @@ def coop_id(conn, email=JUBA):
 
 def test_admin_creates_a_cooperative_and_an_operator_who_can_sign_in(client, conn):
     h = auth(client, ADMIN)
-    c = client.post("/api/v1/admin/cooperatives", json={"name": "Wau Growers (demo)", "state_name": "Western Bahr el Ghazal", "county_name": "Wau"}, headers=h)
+    c = client.post("/api/v1/admin/cooperatives", json={"name": "Wau Growers", "state_name": "Western Bahr el Ghazal", "county_name": "Wau"}, headers=h)
     assert c.status_code == 201
     r = client.post("/api/v1/admin/users", json={**NEW, "cooperative_id": c.json()["cooperative_id"]}, headers=h)
-    assert r.status_code == 201 and r.json()["role"] == "OPERATOR" and r.json()["cooperative_name"] == "Wau Growers (demo)"
+    assert r.status_code == 201 and r.json()["role"] == "OPERATOR" and r.json()["cooperative_name"] == "Wau Growers"
     assert "password" not in r.text
     ok = login(client, NEW["email"], NEW["password"])
     assert ok.status_code == 200 and ok.json()["user"]["county_name"] == "Wau"
@@ -23,7 +23,7 @@ def test_admin_creates_a_cooperative_and_an_operator_who_can_sign_in(client, con
 
 def test_a_duplicate_cooperative_or_email_is_refused(client, conn):
     h = auth(client, ADMIN)
-    body = {"name": "Juba Farmers Cooperative (demo)", "state_name": "Central Equatoria", "county_name": "Juba"}
+    body = {"name": "Juba Farmers Cooperative", "state_name": "Central Equatoria", "county_name": "Juba"}
     assert client.post("/api/v1/admin/cooperatives", json=body, headers=h).status_code == 422
     dup = {**NEW, "email": JUBA, "cooperative_id": coop_id(conn)}
     assert client.post("/api/v1/admin/users", json=dup, headers=h).status_code == 422

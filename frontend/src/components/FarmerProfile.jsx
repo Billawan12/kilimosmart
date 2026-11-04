@@ -6,7 +6,7 @@ import Icon from './Icon'
 import { moistureState } from './MoistureGauge'
 import StatusBadge from './StatusBadge'
 
-const LANG = { en: 'English', jba: 'Juba Arabic' }
+const LANG = { en: 'English', ar: 'Arabic' }
 const title = (body) => (body.replace(/^KILIMOSMART:\s*/, '').split(/\.\s/)[0] || body).replace(/\.$/, '')
 
 /** Everything about one farmer in one place: how to reach them, their fields and the alerts they have received. */

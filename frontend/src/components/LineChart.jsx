@@ -1,5 +1,7 @@
+import { locale } from '../i18n'
+
 const W = 640, H = 250, L = 56, R = 18, T = 16, B = 40
-const short = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const short = (t) => new Date(t).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /** A small, dependency-free line chart. Alert limits are drawn as dashed lines so the reason for an alert is visible. */
 export default function LineChart({ title, unit = '', points, limits = [], yMin, yMax }) {

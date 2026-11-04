@@ -13,7 +13,7 @@ import { useAuth } from '../context/AuthContext'
 import { useDebounced, useLoad } from '../hooks/useLoad'
 import { apiErrors, downloadCsv, PHONE } from '../utils'
 
-const LANG = { en: 'English', jba: 'Juba Arabic' }
+const LANG = { en: 'English', ar: 'Arabic' }
 const BLANK = { full_name: '', phone_number: '+211', preferred_language: 'en', cooperative_id: '' }
 
 export default function Farmers() {

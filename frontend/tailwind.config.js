@@ -22,8 +22,8 @@ export default {
       },
       boxShadow: { lift: '0 1px 0 rgba(26,27,58,.04), 0 8px 24px -12px rgba(26,27,58,.18)' },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Fraunces', 'Georgia', 'serif'],
+        sans: ['Inter', 'Noto Sans Arabic', 'system-ui', 'sans-serif'],
+        display: ['Fraunces', 'Noto Sans Arabic', 'Georgia', 'serif'],
       },
     },
   },

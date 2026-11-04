@@ -30,7 +30,7 @@ export default function DrillPanel({ node, onClose, onDone }) {
   return (
     <Drawer title="Run a field drill" subtitle={`${node.crop_name}, ${node.farmer_name} · ${node.device_uid}`} onClose={onClose}>
       <p className="text-ink">A drill sends one simulated reading for this field through the same path a real reading takes: it is saved, checked against the alert rules, and any alert is texted to the farmer.</p>
-      <p className="mt-3 rounded-md border border-gold/40 bg-gold-soft px-3 py-2 text-sm text-warn">If text sending is switched on for real, the farmer’s phone will receive the message. Only run drills on demonstration farmers.</p>
+      <p className="mt-3 rounded-md border border-gold/40 bg-gold-soft px-3 py-2 text-sm text-warn">If text sending is switched on for real, the farmer’s phone will receive the message. Only run drills on a farmer who has agreed to receive a test message.</p>
 
       <fieldset className="mt-6">
         <legend className="mb-2 text-sm font-semibold">What should happen in the field?</legend>

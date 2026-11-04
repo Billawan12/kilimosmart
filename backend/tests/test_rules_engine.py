@@ -76,20 +76,19 @@ def test_a_switched_off_rule_does_not_fire(client, sms):
     assert ingest(client, moisture=5).json()["alerts"] == []
 
 
-def test_the_placeholder_juba_arabic_text_is_never_sent(client, conn, sms):
-    client.patch("/api/v1/farmers/1", json={"preferred_language": "jba"}, headers=auth(client, JUBA))
+def test_a_placeholder_text_is_never_sent(client, conn, sms):
+    conn.execute("UPDATE alert_templates SET body = '[PLACEHOLDER: to be written] {value}' WHERE template_key = 'moisture_low_ar'")
+    conn.commit()
+    client.patch("/api/v1/farmers/1", json={"preferred_language": "ar"}, headers=auth(client, JUBA))
     ingest(client, moisture=15)
-    assert "PLACEHOLDER" in conn.execute("SELECT body FROM alert_templates WHERE template_key = 'moisture_low_jba'").fetchone()[0]
     assert sms.sent[0][1].startswith("KILIMOSMART: Soil moisture low (15.0%)") and "PLACEHOLDER" not in sms.sent[0][1]
 
 
-def test_a_reviewed_translation_is_used_for_that_farmers_language(client, conn, sms):
-    conn.execute("INSERT INTO alert_templates(template_key, locale, body) VALUES ('moisture_low_jba', 'jba', 'KILIMOSMART: reviewed Juba Arabic text {value}%') ON CONFLICT(template_key) DO UPDATE SET body = excluded.body")
-    conn.commit()
-    client.patch("/api/v1/farmers/1", json={"preferred_language": "jba"}, headers=auth(client, JUBA))
+def test_a_farmer_who_chose_arabic_gets_the_arabic_text(client, conn, sms):
+    client.patch("/api/v1/farmers/1", json={"preferred_language": "ar"}, headers=auth(client, JUBA))
     ingest(client, moisture=15)
-    assert sms.sent[0][1] == "KILIMOSMART: reviewed Juba Arabic text 15.0%"
-    ingest(client, device="NODE-JUBA-GNUT-001", moisture=15)   # farmer 2 still speaks English
+    assert sms.sent[0][1].startswith("كيلموسمارت: رطوبة التربة منخفضة (15.0%)")
+    ingest(client, device="NODE-JUBA-GNUT-001", moisture=15)   # farmer 2 still reads English
     assert sms.sent[1][1].startswith("KILIMOSMART: Soil moisture low (15.0%)")
 
 
@@ -103,3 +102,16 @@ def test_an_overlong_message_is_cut_to_160_characters(client, conn, sms):
     conn.commit()
     ingest(client, moisture=15)
     assert len(sms.sent[0][1]) == 160 and sms.sent[0][1].endswith("...")
+
+
+def test_every_arabic_template_fits_two_text_parts_even_with_the_longest_number(conn):
+    rows = conn.execute("SELECT template_key, body FROM alert_templates WHERE locale = 'ar'").fetchall()
+    assert len(rows) == 3
+    for key, body in rows:
+        assert len(body.replace("{value}", "100.0")) <= 134, key
+
+
+def test_the_limit_depends_on_the_alphabet():
+    from app.services.rules_engine import sms_limit
+    assert sms_limit("KILIMOSMART: low") == 160
+    assert sms_limit("كيلموسمارت: منخفضة") == 134
