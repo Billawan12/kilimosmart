@@ -20,7 +20,7 @@ pytest
 
 - `schema.sql` defines 36 tables in Third Normal Form. County is reached through `cooperatives`, never stored on farmers or listings.
 - Passwords use bcrypt. Node keys are long random strings, stored as SHA-256 hashes in `sensor_nodes.node_key_hash`.
-- Seed people, phone numbers and cooperatives are synthetic. The Juba Arabic template is a marked placeholder awaiting a fluent speaker.
+- Seed people, phone numbers and cooperatives are synthetic. Arabic text is standard Arabic and has not yet been reviewed by a native speaker.
 - Every login failure returns the same message, and unknown emails cost the same time as wrong passwords.
 - `app/security/passwords.py` and `tokens.py` are named to avoid shadowing the `bcrypt` and `jwt` packages.
 

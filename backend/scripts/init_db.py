@@ -1,4 +1,4 @@
-"""Create kilimosmart.db and all 18 tables.   Run from backend/:  python -m scripts.init_db"""
+"""Create kilimosmart.db and all 36 tables.   Run from backend/:  python -m scripts.init_db"""
 from dotenv import load_dotenv
 
 load_dotenv()

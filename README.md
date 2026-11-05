@@ -15,7 +15,7 @@ A Python simulator posts soil moisture, temperature and an agronomic index to a 
 
 | Folder | Contents |
 |---|---|
-| `backend/` | FastAPI app, `schema.sql` (13 tables, 3NF), seed and init scripts, pytest tests |
+| `backend/` | FastAPI app, `schema.sql` (36 tables, 3NF), seed and init scripts, pytest tests |
 | `frontend/` | React, Vite and Tailwind: public landing page, sign-in, operator and buyer dashboards |
 | `docs/` | Wireframes, design tokens, Git workflow |
 
