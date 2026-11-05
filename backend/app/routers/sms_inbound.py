@@ -3,7 +3,9 @@
 Words are read in English or Modern Standard Arabic (نعم, سعر, مساعدة, إيقاف, ابدأ) and the reply comes back
 in the language the farmer used or chose.
 
-OK, YES or 1    confirms the farmer's latest alert (shown to the cooperative as "confirmed").
+OK, YES or 1    says the farmer acted on their latest alert. 2 or NO says they could not. Both are shown to the cooperative.
+SOIL DRY/WET/FINE (or SOIL and a moisture number) is a field report for the cooperative. It never sends an alert by itself.
+WEEKLY / WEEKLY OFF  turns the Monday price text on or off.
 PRICE           replies with the average asking price of listings in the farmer's county, from real listings.
 HELP            replies with the list of words.
 STOP / START    turns texts from KilimoSmart off or on for that number. Every outbound path honours it.
@@ -15,6 +17,7 @@ is logged as a question, and a person at the cooperative answers it.
 """
 import hmac
 import logging
+from datetime import datetime, timezone
 import re
 import sqlite3
 
@@ -23,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from app.config import get_settings
 from app.database import get_db
 from app.services.sms import SmsProvider, get_sms_provider
+from app.services.soil_reports import farmer_crops, needs_attention, parse_soil, save_report
 
 router = APIRouter(prefix="/api/v1/sms", tags=["sms"])
 audit = logging.getLogger("kilimosmart.security")
@@ -41,7 +45,12 @@ MSG = {
         "no_listings": "KILIMOSMART: No produce is listed for sale in your county right now. Ask your cooperative.",
         "prices": "KILIMOSMART: Average asking prices in your county: {parts}. Asking prices, not sale prices.",
         "price_part": "{crop} {avg:,.0f} SSP/kg ({n} listing{s})",
-        "help": "KILIMOSMART: OK confirms an alert. PRICE shows market prices. STOP stops our texts. START turns them on. Any other text goes to your cooperative.",
+        "help": "KILIMOSMART: OK = I did it. 2 = I could not. SOIL DRY, WET or FINE reports your soil. PRICE = prices. STOP or START. Other texts go to your cooperative.",
+        "could_not": "KILIMOSMART: Thank you. We have told your cooperative that you could not act on the alert.",
+        "soil": "KILIMOSMART: Thank you. We have told your cooperative what you saw in your field.",
+        "soil_flag": "KILIMOSMART: Thank you. Your report is below our alert level. Your cooperative has been told and will follow up.",
+        "weekly_on": "KILIMOSMART: You will get the market prices every Monday. Text WEEKLY OFF to stop them.",
+        "weekly_off": "KILIMOSMART: No more weekly price texts. Text WEEKLY to turn them on again.",
         "stopped": "KILIMOSMART: You will get no more texts from us. Text START to turn them on again.",
         "started": "KILIMOSMART: Texts are on again. Text HELP to see what you can send us.",
     },
@@ -51,7 +60,12 @@ MSG = {
         "no_listings": "كيلموسمارت: لا يوجد محصول معروض للبيع في منطقتك حاليًا. اسأل تعاونيتك.",
         "prices": "كيلموسمارت: متوسط الأسعار المطلوبة في منطقتك: {parts}. هذه أسعار مطلوبة وليست أسعار بيع.",
         "price_part": "{crop} {avg:,.0f} جنيه للكيلوغرام (عدد العروض: {n})",
-        "help": "كيلموسمارت: «نعم» لتأكيد التنبيه. «سعر» لعرض أسعار السوق. «إيقاف» لإيقاف رسائلنا. «ابدأ» لتشغيلها. أي رسالة أخرى تصل إلى تعاونيتك.",
+        "help": "كيلموسمارت: «نعم» نفّذت. «2» لم أتمكن. «تربة جافة» أو «تربة جيدة» لحال تربتك. «سعر» للأسعار. «إيقاف» أو «ابدأ». غير ذلك يصل لتعاونيتك.",
+        "could_not": "كيلموسمارت: شكرًا. أبلغنا تعاونيتك بأنك لم تتمكن من تنفيذ التنبيه.",
+        "soil": "كيلموسمارت: شكرًا. أبلغنا تعاونيتك بما رأيته في حقلك.",
+        "soil_flag": "كيلموسمارت: شكرًا. تقريرك أقل من مستوى التنبيه لدينا. أبلغنا تعاونيتك وستتابع معك.",
+        "weekly_on": "كيلموسمارت: ستصلك أسعار السوق كل يوم اثنين. أرسل «اسبوعي ايقاف» لإيقافها.",
+        "weekly_off": "كيلموسمارت: لن تصلك أسعار الأسبوع بعد الآن. أرسل «اسبوعي» لتشغيلها من جديد.",
         "stopped": "كيلموسمارت: لن تصلك رسائل منا بعد الآن. أرسل «ابدأ» لتشغيلها من جديد.",
         "started": "كيلموسمارت: عادت الرسائل. أرسل «مساعدة» لمعرفة ما يمكنك إرساله.",
     },
@@ -78,7 +92,7 @@ def normalise(text: str) -> str:
     return re.sub("[^a-z0-9\u0621-\u064A]", "", t)
 
 
-def _ok(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str | None:
+def _record_outcome(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str, outcome: str) -> str:
     row = conn.execute(
         "SELECT e.event_id FROM alert_events e JOIN sms_messages s ON s.event_id = e.event_id AND s.status = 'SENT' "
         "WHERE e.farmer_id = ? AND e.created_at >= datetime('now', ?) "
@@ -86,9 +100,27 @@ def _ok(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str | None:
         (farmer["farmer_id"], f"-{ACK_WINDOW_HOURS} hours")).fetchone()
     if row is None:
         return MSG[lang]["no_alert"]
-    conn.execute("INSERT INTO alert_acknowledgements(event_id, farmer_id) VALUES (?, ?)", (row["event_id"], farmer["farmer_id"]))
-    audit.info("alert_acknowledged event=%s farmer=%s", row["event_id"], farmer["farmer_id"])
-    return MSG[lang]["noted"]
+    conn.execute("INSERT INTO alert_acknowledgements(event_id, farmer_id, outcome) VALUES (?, ?, ?)", (row["event_id"], farmer["farmer_id"], outcome))
+    audit.info("alert_outcome event=%s farmer=%s outcome=%s", row["event_id"], farmer["farmer_id"], outcome)
+    return MSG[lang]["noted" if outcome == "ACTED" else "could_not"]
+
+
+def _ok(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str | None:
+    return _record_outcome(conn, farmer, lang, "ACTED")
+
+
+def _could_not(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str | None:
+    return _record_outcome(conn, farmer, lang, "COULD_NOT")
+
+
+def _weekly_on(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str:
+    conn.execute("UPDATE farmers SET weekly_prices = 1 WHERE farmer_id = ?", (farmer["farmer_id"],))
+    return MSG[lang]["weekly_on"]
+
+
+def _weekly_off(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str:
+    conn.execute("UPDATE farmers SET weekly_prices = 0 WHERE farmer_id = ?", (farmer["farmer_id"],))
+    return MSG[lang]["weekly_off"]
 
 
 def _price(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str:
@@ -118,6 +150,8 @@ def _stop(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str:
 
 def _start(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str:
     conn.execute("DELETE FROM sms_optouts WHERE farmer_id = ?", (farmer["farmer_id"],))
+    # Texting START is the farmer's own consent: record it with the date, so the cooperative can show it.
+    conn.execute("UPDATE farmers SET consent_at = datetime('now'), consent_source = 'SMS' WHERE farmer_id = ?", (farmer["farmer_id"],))
     audit.info("sms_opt_in farmer=%s", farmer["farmer_id"])
     return MSG[lang]["started"]
 
@@ -126,6 +160,9 @@ def _start(conn: sqlite3.Connection, farmer: sqlite3.Row, lang: str) -> str:
 KEYWORDS = {}
 for _words, _fn in (
     (("ok", "yes", "1", "نعم", "تم", "موافق"), _ok),
+    (("2", "no", "لا", "لم", "مستطع"), _could_not),
+    (("weekly", "اسبوعي"), _weekly_on),
+    (("weeklyoff", "stopweekly", "اسبوعيايقاف", "ايقافاسبوعي"), _weekly_off),
     (("price", "prices", "سعر", "اسعار", "الاسعار"), _price),
     (("help", "مساعده"), _help),
     (("stop", "unsubscribe", "ايقاف", "توقف", "الغاء", "الغاءالاشتراك"), _stop),
@@ -145,6 +182,29 @@ async def _read(request: Request) -> dict:
     except Exception:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Could not read the message.")
     return data if isinstance(data, dict) else {}
+
+
+@router.post("/delivery")
+async def delivery_report(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> dict:
+    """The carrier's delivery report for one message (Africa's Talking posts: id, status, phoneNumber, failureReason).
+
+    Accepted only with the same shared secret as inbound texts. It updates the message's delivery status so the
+    cooperative can see which texts really arrived, not only which ones the gateway accepted.
+    """
+    secret = get_settings().sms_inbound_secret
+    if not secret:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
+    if not hmac.compare_digest(request.headers.get("x-gateway-secret", "").encode(), secret.encode()):
+        audit.warning("delivery_report_refused ip=%s", request.client.host if request.client else "unknown")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not allowed.")
+    data = await _read(request)
+    ref, word = str(data.get("id", "")).strip()[:100], str(data.get("status", "")).strip()[:40]
+    if not ref or not word:
+        raise HTTPException(422, "A message id and a status are needed.")
+    done = word.lower() in ("success", "delivered")
+    conn.execute("UPDATE sms_messages SET delivery_status = ?, delivered_at = CASE WHEN ? THEN datetime('now') ELSE delivered_at END WHERE provider_ref = ?", (word, done, ref))
+    conn.commit()
+    return {"status": "received"}
 
 
 @router.post("/inbound")
@@ -167,9 +227,18 @@ async def inbound(request: Request, conn: sqlite3.Connection = Depends(get_db), 
         audit.info("inbound_sms_unknown_number")
         return {"status": "received"}
     word = normalise(text)
+    # Reply in Arabic when the farmer wrote Arabic or chose Arabic; otherwise in English.
+    lang = "ar" if _ARABIC_LETTER.search(text) or farmer["preferred_language"] == "ar" else "en"
+    soil = parse_soil(text)
+    if soil is not None:
+        state, moisture = soil
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        save_report(conn, farmer["farmer_id"], farmer["cooperative_id"], state, moisture, "SMS", stamp)
+        conn.commit()
+        flagged = needs_attention(conn, farmer["farmer_id"], state, moisture) and (moisture is not None)
+        _reply(provider, phone, MSG[lang]["soil_flag" if flagged else "soil"])
+        return {"status": "received"}
     if word in KEYWORDS:
-        # Reply in Arabic when the farmer wrote Arabic or chose Arabic; otherwise in English.
-        lang = "ar" if _ARABIC_LETTER.search(text) or farmer["preferred_language"] == "ar" else "en"
         reply = KEYWORDS[word](conn, farmer, lang)
         conn.commit()
         if reply:

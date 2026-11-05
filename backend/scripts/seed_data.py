@@ -166,6 +166,8 @@ def seed(conn: sqlite3.Connection) -> dict[str, int]:
                 (coop_id[county], crop_id[crop], kg, price, status, operator_id[county]),
             )
 
+    # The synthetic farmers are treated as having agreed, so the consent column is not full of warnings in a demonstration.
+    cur.execute("UPDATE farmers SET consent_at = datetime('now'), consent_source = 'OPERATOR' WHERE consent_source = 'UNRECORDED'")
     conn.commit()
     tables = [
         "geographic_regions", "cooperatives", "crops", "users", "farmers",
@@ -174,10 +176,31 @@ def seed(conn: sqlite3.Connection) -> dict[str, int]:
     return {t: cur.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] for t in tables}
 
 
+def seed_demo_extras(conn: sqlite3.Connection) -> None:
+    """Optional extras for walking someone through the system. Not part of seed(), so the tests do not depend on them.
+
+    The first Juba sorghum node also covers two more farmers, one Juba farmer is set to be phoned instead of texted,
+    and three farmers get the weekly price text. All synthetic. Safe to run again.
+    """
+    cur = conn.cursor()
+    juba = [p for _, p in farmer_rows("Juba")]
+    ids = {p: cur.execute("SELECT farmer_id FROM farmers WHERE phone_number = ?", (p,)).fetchone() for p in juba}
+    node = cur.execute("SELECT node_id FROM sensor_nodes WHERE device_uid = ?", (NODES[0][0],)).fetchone()
+    if node and ids.get(juba[2]) and ids.get(juba[3]):
+        for p in (juba[2], juba[3]):
+            cur.execute("INSERT OR IGNORE INTO node_farmers(node_id, farmer_id) VALUES (?, ?)", (node["node_id"], ids[p]["farmer_id"]))
+        cur.execute("UPDATE farmers SET contact_channel = 'CALL' WHERE farmer_id = ?", (ids[juba[3]]["farmer_id"],))
+    for p in juba[:3]:
+        if ids.get(p):
+            cur.execute("UPDATE farmers SET weekly_prices = 1 WHERE farmer_id = ?", (ids[p]["farmer_id"],))
+    conn.commit()
+
+
 def main() -> None:
     conn = connect()
     init_schema(conn)
     counts = seed(conn)
+    seed_demo_extras(conn)
     print("Seed complete (safe to run again):")
     for table, n in counts.items():
         print(f"  {table}: {n}")

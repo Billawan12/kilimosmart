@@ -15,7 +15,7 @@ import { useLoad } from '../hooks/useLoad'
 import { ago, apiErrors } from '../utils'
 
 const UID = /^[A-Z0-9][A-Z0-9-]{2,49}$/
-const BLANK = { device_uid: '', farmer_id: '', crop_code: '' }
+const BLANK = { device_uid: '', farmer_id: '', crop_code: '', site_name: '' }
 
 export default function Nodes() {
   const { data: rows, error, loading, reload } = useLoad(() => api.nodes(), [])
@@ -32,6 +32,19 @@ export default function Nodes() {
   const [busy, setBusy] = useState(false)
   const [viewing, setViewing] = useState(null)
   const [drilling, setDrilling] = useState(null)
+  const [covering, setCovering] = useState(null)
+  const [picked, setPicked] = useState([])
+  const [coverError, setCoverError] = useState('')
+  const [unit, setUnit] = useState('')
+  const { data: cov } = useLoad(() => api.coverage(unit === '' || Number(unit) < 0 ? undefined : Number(unit)), [unit, rows])
+  async function openCover(n) {
+    setCoverError(''); setCovering(n); setPicked([])
+    try { const r = await api.nodeFarmers(n.node_id); setPicked(r.covered.map((c) => c.farmer_id)) } catch (e) { setCoverError(e.message) }
+  }
+  async function saveCover() {
+    setCoverError('')
+    try { await api.setNodeFarmers(covering.node_id, picked); toast('Coverage saved.'); setCovering(null); reload() } catch (e) { setCoverError(apiErrors(e).message) }
+  }
   const [params, setParams] = useSearchParams()
   const wantedNode = Number(params.get('node')) || null
   useEffect(() => {
@@ -57,7 +70,7 @@ export default function Nodes() {
     if (Object.keys(e).length) return
     setBusy(true)
     try {
-      const r = await api.createNode({ device_uid: form.device_uid.trim(), farmer_id: Number(form.farmer_id), crop_code: form.crop_code })
+      const r = await api.createNode({ device_uid: form.device_uid.trim(), farmer_id: Number(form.farmer_id), crop_code: form.crop_code, ...(form.site_name.trim() ? { site_name: form.site_name.trim() } : {}) })
       setSecret({ device_uid: r.device_uid, node_key: r.node_key }); setCopied(false)
       setForm(null); reload()
     } catch (err) {
@@ -112,6 +125,7 @@ export default function Nodes() {
                       {off ? <StatusBadge value="INACTIVE" /> : silent(r) ? <StatusBadge value="WARNING" /> : null}
                     </div>
                     <p className="text-sm text-muted">{r.farmer_name} · {r.county_name}</p>
+                    {(r.site_name || (r.covered_farmers || 0) > 0) && <p className="text-sm text-muted">{r.site_name}{r.site_name && (r.covered_farmers || 0) > 0 ? ' · ' : ''}{(r.covered_farmers || 0) > 0 && `also covers ${r.covered_farmers} ${r.covered_farmers === 1 ? 'farmer' : 'farmers'}`}</p>}
                     {off ? (
                       <p className="mt-3 text-sm text-muted">Switched off. It will not send readings until you set it active.</p>
                     ) : r.last_reading_at ? (
@@ -129,6 +143,7 @@ export default function Nodes() {
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
                   <button type="button" className="btn-primary px-3 py-1.5" onClick={() => setViewing(r)}>Readings<span className="sr-only"> for {r.device_uid}</span></button>
+                  <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => openCover(r)}>Who it covers<span className="sr-only"> for {r.device_uid}</span></button>
                   {!off && <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => setDrilling(r)}>Run a drill<span className="sr-only"> on {r.device_uid}</span></button>}
                   <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => act(() => api.updateNode(r.node_id, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), `${r.device_uid} is now ${r.status === 'ACTIVE' ? 'inactive' : 'active'}.`)}>{r.status === 'ACTIVE' ? 'Set inactive' : 'Set active'}<span className="sr-only"> {r.device_uid}</span></button>
                   <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => newKey(r)}>New key<span className="sr-only"> for {r.device_uid}</span></button>
@@ -138,6 +153,41 @@ export default function Nodes() {
             )
           })}
         </ul>
+      )}
+
+      {cov && (rows || []).length > 0 && (
+        <section className="panel mt-6 p-5" aria-label="Coverage and cost">
+          <h2 className="section-title">Sharing stations</h2>
+          <p className="mt-1 text-sm text-muted">One station in a shared spot can look after several nearby farmers, so each farmer does not need their own sensor. Choose Who it covers on a node to add farmers to it.</p>
+          <p className="mt-3 font-semibold">{`${cov.farmers_covered} of ${cov.farmers} farmers are covered by ${cov.active_stations} active ${cov.active_stations === 1 ? 'station' : 'stations'}.`}</p>
+          {cov.farmers_per_station !== null && <p className="text-sm text-muted">{`${cov.farmers_per_station} farmers per station`}</p>}
+          <Field label="Cost of one sensor (optional)" type="number" min="0" step="any" value={unit} onChange={(e) => setUnit(e.target.value)} hint="Type the price you were quoted, in any currency. The system does not know sensor prices, so it never guesses one." inputMode="decimal" />
+          {cov.cost_one_per_farmer !== null && (
+            <div className="mt-3 space-y-1 text-sm">
+              <p>{`One sensor for every farmer: ${cov.cost_one_per_farmer.toLocaleString('en-US')}`}</p>
+              <p>{`Shared stations: ${cov.cost_shared_stations.toLocaleString('en-US')}`}</p>
+              <p className="font-semibold">{`Difference: ${cov.saving.toLocaleString('en-US')}`}</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {covering && (
+        <Drawer title={`Who ${covering.device_uid} covers`} subtitle={`${covering.farmer_name} hosts this station. Farmers you add also get its alerts.`} onClose={() => setCovering(null)}>
+          <div className="grid gap-4">
+            <Notice>{coverError}</Notice>
+            <Field label="Station name (optional)" value={covering.site_name || ''} maxLength={80} onChange={(e) => setCovering({ ...covering, site_name: e.target.value })} hint="For example: Gudele market field." />
+            <ul className="divide-y divide-line rounded-lg border border-line">
+              {(farmers || []).filter((f) => f.farmer_id !== covering.farmer_id && (f.cooperative_id === undefined || covering.cooperative_id === undefined || f.cooperative_id === covering.cooperative_id)).map((f) => (
+                <li key={f.farmer_id}><label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm"><input type="checkbox" checked={picked.includes(f.farmer_id)} onChange={(e) => setPicked(e.target.checked ? [...picked, f.farmer_id] : picked.filter((x) => x !== f.farmer_id))} />{f.full_name}<span className="ml-auto text-muted">{f.county_name}</span></label></li>
+              ))}
+            </ul>
+            <div className="flex gap-3">
+              <button type="button" className="btn-primary" onClick={async () => { try { await api.updateNode(covering.node_id, { site_name: (covering.site_name || '').trim() }) } catch (e) { setCoverError(e.message); return } saveCover() }}>Save</button>
+              <button type="button" className="btn-quiet" onClick={() => setCovering(null)}>Cancel</button>
+            </div>
+          </div>
+        </Drawer>
       )}
 
       {drilling && <DrillPanel node={drilling} onClose={() => setDrilling(null)} onDone={reload} />}
@@ -159,6 +209,7 @@ export default function Nodes() {
             <Field label="Crop" error={errors.crop_code}>
               {(p) => <select {...p} value={form.crop_code} onChange={set('crop_code')}><option value="">Choose…</option>{(crops || []).map((c) => <option key={c.crop_code} value={c.crop_code}>{c.crop_name}</option>)}</select>}
             </Field>
+            <Field label="Station name (optional)" value={form.site_name} maxLength={80} onChange={set('site_name')} error={errors.site_name} hint="For example: Gudele market field." />
             <div className="flex gap-3">
               <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Register node'}</button>
               <button type="button" className="btn-quiet" onClick={() => setForm(null)}>Cancel</button>

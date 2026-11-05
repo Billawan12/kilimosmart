@@ -6,18 +6,19 @@ from app.database import connect, init_schema
 from scripts.seed_data import RULES, TEMPLATES, seed
 
 
-def test_schema_has_24_tables(conn):
+def test_schema_has_36_tables(conn):
     names = {
         r["name"]
         for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
     }
-    assert len(names) == 24
+    assert len(names) == 36
     assert {"users", "farmers", "sensor_nodes", "telemetry_readings", "alert_rules",
             "alert_templates", "alert_events", "sms_messages", "market_listings",
             "ingest_rejections", "crops", "cooperatives", "geographic_regions",
             "buyer_inquiries", "audit_log", "season_tasks", "farmer_questions", "advisory_messages",
             "email_verifications", "buyer_requests", "alert_acknowledgements", "sms_optouts", "buyer_watches",
-                "inquiry_decisions"} == names
+                "inquiry_decisions", "field_reports", "node_farmers", "crop_stages", "plantings", "rule_stage_overrides",
+            "call_tasks", "outbound_texts", "review_sessions", "review_answers", "lots", "lot_items", "reservations"} == names
 
 
 def test_foreign_keys_are_enforced(conn):
@@ -152,3 +153,32 @@ def test_busy_timeout_and_foreign_keys_are_on(db_path):
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
     conn.close()
+
+
+def test_an_older_database_is_upgraded_without_losing_rows(tmp_path):
+    """A database made before the newest columns existed gains them on startup, and keeps its farmers."""
+    from app.database import connect, init_schema, NEW_COLUMNS
+    c = connect(str(tmp_path / "old.db"))
+    init_schema(c)
+    c.execute("INSERT INTO geographic_regions(state_name, county_name) VALUES ('S', 'C')")
+    c.execute("INSERT INTO cooperatives(name, region_id) VALUES ('Coop', 1)")
+    c.execute("INSERT INTO users(email, password_hash, full_name, role, cooperative_id) VALUES ('a@b.co', 'x', 'Op Erator', 'OPERATOR', 1)")
+    c.execute("INSERT INTO farmers(cooperative_id, full_name, phone_number, created_by_user_id) VALUES (1, 'Old Farmer', '+211900000777', 1)")
+    c.commit()
+    # Rebuild the farmers table the way the first release had it (without the newest columns), then upgrade.
+    c.executescript("""
+        PRAGMA foreign_keys = OFF;
+        CREATE TABLE farmers_old AS SELECT farmer_id, cooperative_id, full_name, phone_number, preferred_language, created_by_user_id FROM farmers;
+        DROP TABLE farmers;
+        CREATE TABLE farmers (farmer_id INTEGER PRIMARY KEY AUTOINCREMENT, cooperative_id INTEGER NOT NULL, full_name TEXT NOT NULL,
+            phone_number TEXT NOT NULL UNIQUE, preferred_language TEXT NOT NULL DEFAULT 'en', created_by_user_id INTEGER NOT NULL);
+        INSERT INTO farmers SELECT * FROM farmers_old;
+        DROP TABLE farmers_old;
+        PRAGMA foreign_keys = ON;
+    """)
+    init_schema(c)
+    init_schema(c)  # and again: safe to repeat
+    row = c.execute("SELECT full_name, contact_channel, consent_source, weekly_prices FROM farmers").fetchone()
+    assert tuple(row) == ("Old Farmer", "SMS", "UNRECORDED", 0)
+    assert all(col in {r["name"] for r in c.execute(f"PRAGMA table_info({t})")} for t, col, _ in NEW_COLUMNS)
+    c.close()

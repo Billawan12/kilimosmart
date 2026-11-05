@@ -18,7 +18,7 @@ pytest
 
 ## Notes
 
-- `schema.sql` defines 18 tables in Third Normal Form. County is reached through `cooperatives`, never stored on farmers or listings.
+- `schema.sql` defines 36 tables in Third Normal Form. County is reached through `cooperatives`, never stored on farmers or listings.
 - Passwords use bcrypt. Node keys are long random strings, stored as SHA-256 hashes in `sensor_nodes.node_key_hash`.
 - Seed people, phone numbers and cooperatives are synthetic. The Juba Arabic template is a marked placeholder awaiting a fluent speaker.
 - Every login failure returns the same message, and unknown emails cost the same time as wrong passwords.
@@ -140,3 +140,10 @@ No email verification, so a buyer request is only checked by an administrator. `
 | POST | `/api/v1/questions/{id}/answer` | operator, admin |
 | GET | `/api/v1/pulse` | operator, admin |
 | POST | `/api/v1/assistant` | operator, admin, buyer |
+
+
+## Field, outcome and market additions (November 2026)
+
+Fourteen additions are listed against the objectives in `docs/FEATURE-MAP.md`; the five-minute demonstration is in `docs/DEMO-SCRIPT.md`. New tables: `field_reports`, `node_farmers`, `crop_stages`, `plantings`, `rule_stage_overrides`, `call_tasks`, `outbound_texts`, `review_sessions`, `review_answers`, `lots`, `lot_items`, `reservations`. New columns on existing tables are added to an existing database when the API starts (`upgrade_columns`), so no data is lost. Run `python -m scripts.run_scenarios` to regenerate `docs/scenario-results.md`.
+
+Inbound texts now understand `1` or `OK` (acted), `2` or `NO` (could not), `SOIL DRY|WET|FINE|<number>`, `WEEKLY` and `WEEKLYOFF`, in English and Arabic. `POST /api/v1/sms/delivery` takes delivery reports from the gateway and needs the same secret header as the inbound endpoint.

@@ -26,6 +26,21 @@ class SendResult:
     ok: bool
     ref: str | None = None      # provider message id on success
     error: str | None = None    # short reason on failure
+    cost_amount: float | None = None      # what the carrier charged, when the gateway says (e.g. 0.8)
+    cost_currency: str | None = None      # ...and in which currency (e.g. KES)
+
+
+def parse_cost(text: str | None) -> tuple[float | None, str | None]:
+    """Africa's Talking reports cost as one string such as 'KES 0.8000'. Anything else means 'not stated'."""
+    parts = (text or "").split()
+    if len(parts) == 2:
+        try:
+            amount = float(parts[1])
+        except ValueError:
+            return None, None
+        if amount >= 0 and parts[0].isalpha():
+            return amount, parts[0].upper()
+    return None, None
 
 
 class SmsProvider(Protocol):
@@ -79,7 +94,8 @@ class AfricasTalkingProvider:
             return SendResult(False, error="gateway accepted no recipients")
         first = recipients[0]
         if first.get("statusCode") in OK_CODES:
-            return SendResult(True, ref=first.get("messageId"))
+            amount, currency = parse_cost(first.get("cost"))
+            return SendResult(True, ref=first.get("messageId"), cost_amount=amount, cost_currency=currency)
         return SendResult(False, error=f"gateway status: {first.get('status', 'unknown')}")
 
 

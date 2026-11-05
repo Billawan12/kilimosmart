@@ -5,11 +5,13 @@ import Field from '../components/Field'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
 import PhoneScreen from '../components/PhoneScreen'
+import StagesPanel from '../components/StagesPanel'
+import { RuleReview, TemplateReview } from '../components/ReviewDrawers'
 import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useLoad } from '../hooks/useLoad'
-import { apiErrors, smsLength } from '../utils'
+import { apiErrors, smsLength, when } from '../utils'
 
 const METRIC = { SOIL_MOISTURE: 'Soil moisture', TEMPERATURE: 'Temperature', AGRONOMIC_INDEX: 'Nutrient index' }
 const UNIT = { SOIL_MOISTURE: '%', TEMPERATURE: ' °C', AGRONOMIC_INDEX: '' }
@@ -58,7 +60,8 @@ export default function Rules() {
   const admin = user.role === 'ADMIN'
   const toast = useToast()
   const { data: rows, error, loading, reload } = useLoad(() => api.rules(), [])
-  const { data: templates } = useLoad(() => api.templates(), [])
+  const { data: templates, reload: reloadTemplates } = useLoad(() => api.templates(), [])
+  const [reviewing, setReviewing] = useState(null)
   const { data: crops } = useLoad(() => api.crops(), [])
   const [form, setForm] = useState(null)
   const [errors, setErrors] = useState({})
@@ -132,15 +135,21 @@ export default function Rules() {
                   <p className={`font-semibold ${r.is_active ? '' : 'text-muted'}`}>
                     Text the farmer when {METRIC[r.metric].toLowerCase()} {OP_SENTENCE[r.operator]} <span className="figure-num text-lg">{r.threshold}{UNIT[r.metric]}</span>
                   </p>
+                  <p className="mt-1 text-sm text-muted"><span>{r.reviewed_by ? `Checked by ${r.reviewed_by}${r.reviewed_at ? `, ${when(r.reviewed_at)}` : ''}` : 'Not checked by anyone yet'}</span> · <span>{r.source_note ? `Source: ${r.source_note}` : 'No source recorded'}</span>{r.template_review_status !== 'APPROVED' && <> · <span>Message not reviewed</span></>}</p>
                   <p className="mt-1 text-sm text-muted">Sends: “{alertTitle(r.template_body).replace(/\s*\(.*\)/, '')}”{isPlaceholder(r.template_body) ? ' (placeholder text)' : ''}</p>
                 </div>
                 <div className="flex items-center gap-2"><StatusBadge value={r.severity} /><StatusBadge value={r.is_active ? 'ACTIVE' : 'INACTIVE'} /></div>
+                {admin && <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => setReviewing(r)}>Record review<span className="sr-only"> {r.crop_name} {METRIC[r.metric]} rule</span></button>}
                 {admin && <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => open({ rule_id: r.rule_id, crop_code: r.crop_code, metric: r.metric, operator: r.operator, threshold: String(r.threshold), severity: r.severity, template_key: r.template_key, is_active: r.is_active })}>Edit<span className="sr-only"> {r.crop_name} {METRIC[r.metric]} rule</span></button>}
               </li>
             ))}
           </ul>
         </section>
       ))}
+
+      {admin && (rows || []).length > 0 && <StagesPanel rules={rows} crops={crops} />}
+      {admin && (templates || []).length > 0 && <TemplateReview templates={templates} onDone={reloadTemplates} />}
+      {reviewing && <RuleReview rule={reviewing} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); reload() }} />}
 
       {form && (
         <Drawer wide title={editing ? 'Edit rule' : 'Add a rule'} subtitle="Change the limit or the message and watch the farmer’s phone update." onClose={() => setForm(null)}>

@@ -16,17 +16,23 @@ const OPERATOR_NAV = [
     { to: '/app/pulse', label: 'Pulse', icon: 'pulse', badge: 'pulse' },
     { to: '/app/farmers', label: 'Farmers', icon: 'farmers' },
     { to: '/app/nodes', label: 'Field nodes', icon: 'nodes' },
+    { to: '/app/field', label: 'Field reports', icon: 'soil' },
+    { to: '/app/calls', label: 'Call list', icon: 'phone' },
     { to: '/app/rules', label: 'Alert rules', icon: 'rules' },
   ] },
   { group: 'Market and messages', items: [
     { to: '/app/listings', label: 'Listings', icon: 'listings' },
+    { to: '/app/lots', label: 'Lots', icon: 'inventory' },
     { to: '/app/season', label: 'Season calendar', icon: 'season' },
     { to: '/app/questions', label: 'Farmer questions', icon: 'questions', badge: 'questions' },
     { to: '/app/inquiries', label: 'Buyer inquiries', icon: 'inquiries', badge: 'inquiries' },
     { to: '/app/wanted', label: 'Wanted board', icon: 'wanted' },
     { to: '/app/sms', label: 'SMS log', icon: 'sms' },
   ] },
-  { group: 'Insight', items: [{ to: '/app/reports', label: 'Reports', icon: 'reports' }] },
+  { group: 'Insight', items: [
+    { to: '/app/reports', label: 'Reports', icon: 'reports' },
+    { to: '/app/reviews', label: 'Reviewer pack', icon: 'audit' },
+  ] },
 ]
 const ADMIN_NAV = [
   ...OPERATOR_NAV,
@@ -39,6 +45,7 @@ const ADMIN_NAV = [
 ]
 const BUYER_NAV = [{ group: 'Market', items: [
   { to: '/app/inventory', label: 'Inventory', icon: 'inventory', end: true },
+  { to: '/app/lots', label: 'Lots', icon: 'listings' },
   { to: '/app/wanted', label: 'Wanted board', icon: 'wanted' },
   { to: '/app/inquiries', label: 'Your questions', icon: 'inquiries' },
 ] }]

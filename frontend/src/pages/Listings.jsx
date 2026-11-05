@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api/client'
+import BroadcastDrawer from '../components/BroadcastDrawer'
 import DataTable from '../components/DataTable'
 import Drawer from '../components/Drawer'
 import Field from '../components/Field'
@@ -28,6 +29,7 @@ export default function Listings() {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('ALL')
   const [q, setQ] = useState('')
+  const [pricing, setPricing] = useState(false)
 
   const open = (f = {}) => { setForm({ ...BLANK, ...f }); setErrors({}); setFormError(''); setPageError('') }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
@@ -101,10 +103,12 @@ export default function Listings() {
 
   return (
     <>
-      <PageHeader title="Listings" actions={<button type="button" className="btn-primary" onClick={() => open()}>Post listing</button>}>
+      <PageHeader title="Listings" actions={<div className="flex flex-wrap gap-2"><button type="button" className="btn-quiet" onClick={() => setPricing(true)}>Send weekly price text</button><button type="button" className="btn-primary" onClick={() => open()}>Post listing</button></div>}>
         Crops your cooperative offers to buyers. Buyers see crop, volume, price and county, never farmers’ phone numbers.
       </PageHeader>
       <Notice>{pageError || error}</Notice>
+
+      {pricing && <BroadcastDrawer kind="prices" admin={admin} onClose={() => setPricing(false)} />}
 
       {form && (
         <Drawer title={editing ? 'Edit listing' : 'Post a listing'} subtitle="Buyers see the crop, volume, price and county. They never see a phone number." onClose={() => setForm(null)}>

@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import get_settings
 from app.database import get_db
@@ -26,7 +26,8 @@ audit = logging.getLogger("kilimosmart.security")
 
 _SELECT = """
 SELECT n.node_id, n.device_uid, n.farmer_id, f.full_name AS farmer_name, f.cooperative_id, g.county_name,
-       cr.crop_code, cr.crop_name, n.status,
+       cr.crop_code, cr.crop_name, n.status, n.site_name,
+       (SELECT COUNT(*) FROM node_farmers nf WHERE nf.node_id = n.node_id) AS covered_farmers,
        r.recorded_at AS last_reading_at,
        r.soil_moisture_percentage AS last_soil_moisture_percentage,
        r.ambient_temperature_c AS last_ambient_temperature_c,
@@ -78,8 +79,8 @@ def register_node(body: NodeIn, conn: sqlite3.Connection = Depends(get_db), user
     key = generate_node_key()
     try:
         cur = conn.execute(
-            "INSERT INTO sensor_nodes(device_uid, node_key_hash, farmer_id, crop_id) VALUES (?, ?, ?, ?)",
-            (body.device_uid, hash_node_key(key), body.farmer_id, crop_id),
+            "INSERT INTO sensor_nodes(device_uid, node_key_hash, farmer_id, crop_id, site_name) VALUES (?, ?, ?, ?, ?)",
+            (body.device_uid, hash_node_key(key), body.farmer_id, crop_id, body.site_name.strip()),
         )
     except sqlite3.IntegrityError:
         raise HTTPException(status.HTTP_409_CONFLICT, "A field node with this device ID already exists.")
@@ -90,7 +91,10 @@ def register_node(body: NodeIn, conn: sqlite3.Connection = Depends(get_db), user
 @router.patch("/{node_id}", response_model=NodeOut)
 def update_node(node_id: int, body: NodePatch, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
     _in_scope(conn, user, node_id)
-    conn.execute("UPDATE sensor_nodes SET status = ? WHERE node_id = ?", (body.status, node_id))
+    if body.status is not None:
+        conn.execute("UPDATE sensor_nodes SET status = ? WHERE node_id = ?", (body.status, node_id))
+    if body.site_name is not None:
+        conn.execute("UPDATE sensor_nodes SET site_name = ? WHERE node_id = ?", (body.site_name.strip(), node_id))
     conn.commit()
     return dict(_in_scope(conn, user, node_id))
 
@@ -110,6 +114,7 @@ def delete_node(node_id: int, conn: sqlite3.Connection = Depends(get_db), user: 
     _in_scope(conn, user, node_id)
     if conn.execute("SELECT 1 FROM telemetry_readings WHERE node_id = ? LIMIT 1", (node_id,)).fetchone():
         raise HTTPException(status.HTTP_409_CONFLICT, "This node has readings on record. Set it to inactive instead.")
+    conn.execute("DELETE FROM node_farmers WHERE node_id = ?", (node_id,))
     conn.execute("DELETE FROM sensor_nodes WHERE node_id = ?", (node_id,))
     conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -124,6 +129,62 @@ def node_readings(node_id: int, limit: int = Query(100, ge=1, le=1000), conn: sq
         (node_id, limit),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+class CoverageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    farmer_ids: list[int] = Field(..., max_length=100)
+
+
+def _covered(conn: sqlite3.Connection, node_id: int) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        "SELECT f.farmer_id, f.full_name, f.phone_number FROM node_farmers nf JOIN farmers f ON f.farmer_id = nf.farmer_id "
+        "WHERE nf.node_id = ? ORDER BY f.full_name", (node_id,))]
+
+
+@router.get("/coverage")
+def coverage(unit_cost: float | None = Query(None, ge=0, le=1_000_000_000), conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
+    """How many farmers the stations cover, and what one sensor per farmer would cost against shared stations.
+
+    The system knows no sensor prices. The cost appears only when the caller types a unit cost.
+    """
+    where, params = ("WHERE f.cooperative_id = ?", [user.cooperative_id]) if user.role == "OPERATOR" else ("", [])
+    farmers = conn.execute(f"SELECT COUNT(*) FROM farmers f {where}", params).fetchone()[0]
+    stations = conn.execute(f"SELECT COUNT(*) FROM sensor_nodes n JOIN farmers f ON f.farmer_id = n.farmer_id {where}" + (" AND" if where else " WHERE") + " n.status = 'ACTIVE'", params).fetchone()[0]
+    covered = conn.execute(
+        f"SELECT COUNT(*) FROM (SELECT n.farmer_id AS fid FROM sensor_nodes n JOIN farmers f ON f.farmer_id = n.farmer_id {where}"
+        f"{' AND' if where else ' WHERE'} n.status = 'ACTIVE' UNION SELECT nf.farmer_id FROM node_farmers nf JOIN sensor_nodes n ON n.node_id = nf.node_id "
+        f"JOIN farmers f ON f.farmer_id = nf.farmer_id {where}{' AND' if where else ' WHERE'} n.status = 'ACTIVE')", params + params).fetchone()[0]
+    out = {"farmers": farmers, "active_stations": stations, "farmers_covered": covered,
+           "farmers_per_station": round(covered / stations, 1) if stations else None, "unit_cost": unit_cost,
+           "cost_one_per_farmer": None, "cost_shared_stations": None, "saving": None}
+    if unit_cost is not None:
+        out["cost_one_per_farmer"] = round(unit_cost * farmers, 2)
+        out["cost_shared_stations"] = round(unit_cost * stations, 2)
+        out["saving"] = round(unit_cost * (farmers - stations), 2)
+    return out
+
+
+@router.get("/{node_id}/farmers")
+def node_farmers(node_id: int, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
+    node = _in_scope(conn, user, node_id)
+    return {"host": {"farmer_id": node["farmer_id"], "full_name": node["farmer_name"]}, "covered": _covered(conn, node_id)}
+
+
+@router.put("/{node_id}/farmers")
+def set_node_farmers(node_id: int, body: CoverageIn, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
+    """Choose which other farmers this station covers. They get the station's alerts. Replaces the earlier list."""
+    node = _in_scope(conn, user, node_id)
+    ids = sorted({i for i in body.farmer_ids if i != node["farmer_id"]})
+    for fid in ids:
+        row = conn.execute("SELECT cooperative_id FROM farmers WHERE farmer_id = ?", (fid,)).fetchone()
+        if row is None or row["cooperative_id"] != node["cooperative_id"]:
+            raise FieldError("farmer_ids", "Choose farmers from the same cooperative as the station.")
+    conn.execute("DELETE FROM node_farmers WHERE node_id = ?", (node_id,))
+    conn.executemany("INSERT INTO node_farmers(node_id, farmer_id) VALUES (?, ?)", [(node_id, i) for i in ids])
+    conn.commit()
+    audit.info("node_coverage_set node=%s farmers=%s by_user=%s", node["device_uid"], len(ids), user.user_id)
+    return {"host": {"farmer_id": node["farmer_id"], "full_name": node["farmer_name"]}, "covered": _covered(conn, node_id)}
 
 
 class DrillIn(BaseModel):

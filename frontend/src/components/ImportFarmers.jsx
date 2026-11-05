@@ -16,6 +16,7 @@ export default function ImportFarmers({ admin, coops, onClose, onDone }) {
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [consent, setConsent] = useState(false)
 
   async function pick(ev) {
     const file = ev.target.files?.[0]
@@ -30,7 +31,7 @@ export default function ImportFarmers({ admin, coops, onClose, onDone }) {
     if (admin && !coop) return setError('Choose a cooperative.')
     setBusy(true)
     try {
-      const r = await api.importFarmers({ csv_text: text, dry_run, ...(admin ? { cooperative_id: Number(coop) } : {}) })
+      const r = await api.importFarmers({ csv_text: text, dry_run, consent_confirmed: consent, ...(admin ? { cooperative_id: Number(coop) } : {}) })
       setReport(r)
       if (!dry_run) { toast(`${r.added} ${r.added === 1 ? 'farmer' : 'farmers'} added${r.skipped ? `, ${r.skipped} skipped` : ''}.`); onDone() }
     } catch (err) { setError(apiErrors(err).fields.csv_text || err.message); setReport(null) }
@@ -52,6 +53,7 @@ export default function ImportFarmers({ admin, coops, onClose, onDone }) {
         <Field label="Or paste the list here" hint="Spreadsheet tip: Save as CSV, open it in a text editor, and paste.">
           {(p) => <textarea {...p} rows={8} value={text} onChange={(e) => { setText(e.target.value); setReport(null) }} spellCheck="false" className={`${p.className} font-mono`} />}
         </Field>
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span><span className="font-semibold">These farmers agreed to receive messages</span><br /><span className="text-muted">Tick this only if every farmer on the list told you so. Otherwise they are saved as “consent not recorded”.</span></span></label>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn-quiet" disabled={busy} onClick={() => run(true)}>Check the list</button>
           <button type="button" className="btn-primary" disabled={busy || (report?.dry_run && report.added === 0)} onClick={() => run(false)}>{busy ? 'Working…' : 'Import'}</button>

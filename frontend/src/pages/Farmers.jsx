@@ -14,7 +14,7 @@ import { useDebounced, useLoad } from '../hooks/useLoad'
 import { apiErrors, downloadCsv, PHONE } from '../utils'
 
 const LANG = { en: 'English', ar: 'Arabic' }
-const BLANK = { full_name: '', phone_number: '+211', preferred_language: 'en', cooperative_id: '' }
+const BLANK = { full_name: '', phone_number: '+211', preferred_language: 'en', cooperative_id: '', contact_channel: 'SMS', consent: false, consent_at: null, weekly_prices: false }
 
 export default function Farmers() {
   const { user } = useAuth()
@@ -59,7 +59,7 @@ export default function Farmers() {
     if (Object.keys(e).length) return
     setBusy(true)
     try {
-      const body = { full_name: form.full_name.trim(), phone_number: form.phone_number.trim(), preferred_language: form.preferred_language }
+      const body = { full_name: form.full_name.trim(), phone_number: form.phone_number.trim(), preferred_language: form.preferred_language, contact_channel: form.contact_channel, weekly_prices: form.weekly_prices, ...(form.consent ? { consent: true } : {}) }
       if (form.farmer_id) await api.updateFarmer(form.farmer_id, body)
       else await api.createFarmer({ ...body, ...(admin ? { cooperative_id: Number(form.cooperative_id) } : {}) })
       toast(form.farmer_id ? 'Farmer updated.' : 'Farmer registered.')
@@ -77,7 +77,7 @@ export default function Farmers() {
   }
 
   const columns = [
-    { key: 'full_name', label: 'Name', render: (r) => <span><button type="button" className="rounded font-semibold text-river underline decoration-river/30 underline-offset-4 hover:decoration-river" onClick={() => setViewing(r)}>{r.full_name}</button>{r.sms_opted_out && <span className="ml-2 rounded-full bg-gold-soft px-2 py-0.5 text-xs font-semibold text-warn" title="This farmer texted STOP. No SMS is sent to them until they text START.">Texts stopped</span>}</span> },
+    { key: 'full_name', label: 'Name', render: (r) => <span><button type="button" className="rounded font-semibold text-river underline decoration-river/30 underline-offset-4 hover:decoration-river" onClick={() => setViewing(r)}>{r.full_name}</button>{r.contact_channel === 'CALL' && <span className="ml-2 rounded-full bg-river-soft px-2 py-0.5 text-xs font-semibold text-river" title="Alerts for this farmer go on the call list, not by text.">Calls</span>}{!r.consent_at && <span className="ml-2 rounded-full bg-ground px-2 py-0.5 text-xs font-semibold text-muted" title="No record that this farmer agreed to receive messages.">Consent not recorded</span>}{r.sms_opted_out && <span className="ml-2 rounded-full bg-gold-soft px-2 py-0.5 text-xs font-semibold text-warn" title="This farmer texted STOP. No SMS is sent to them until they text START.">Texts stopped</span>}</span> },
     { key: 'phone_number', label: 'Phone' },
     { key: 'preferred_language', label: 'Language', render: (r) => LANG[r.preferred_language] || r.preferred_language },
     { key: 'county_name', label: 'County' },
@@ -85,7 +85,7 @@ export default function Farmers() {
     { key: 'node_count', label: 'Nodes', align: 'right' },
     { key: 'actions', label: 'Actions', render: (r) => (
       <div className="flex gap-2">
-        <button type="button" className="btn-quiet px-3 py-1" onClick={() => open({ farmer_id: r.farmer_id, full_name: r.full_name, phone_number: r.phone_number, preferred_language: r.preferred_language })}>Edit<span className="sr-only"> {r.full_name}</span></button>
+        <button type="button" className="btn-quiet px-3 py-1" onClick={() => open({ farmer_id: r.farmer_id, full_name: r.full_name, phone_number: r.phone_number, preferred_language: r.preferred_language, contact_channel: r.contact_channel || 'SMS', consent_at: r.consent_at, weekly_prices: !!r.weekly_prices })}>Edit<span className="sr-only"> {r.full_name}</span></button>
         <button type="button" className="btn-quiet px-3 py-1 text-critical" onClick={() => remove(r)}>Delete<span className="sr-only"> {r.full_name}</span></button>
       </div>) },
   ]
@@ -99,7 +99,7 @@ export default function Farmers() {
 
       {importing && <ImportFarmers admin={admin} coops={coops || []} onClose={() => setImporting(false)} onDone={reload} />}
 
-      {viewing && !form && <FarmerProfile farmer={viewing} onClose={closeProfile} onEdit={(f) => { setViewing(null); open({ farmer_id: f.farmer_id, full_name: f.full_name, phone_number: f.phone_number, preferred_language: f.preferred_language }) }} />}
+      {viewing && !form && <FarmerProfile farmer={viewing} onClose={closeProfile} onEdit={(f) => { setViewing(null); open({ farmer_id: f.farmer_id, full_name: f.full_name, phone_number: f.phone_number, preferred_language: f.preferred_language, contact_channel: f.contact_channel || 'SMS', consent_at: f.consent_at, weekly_prices: !!f.weekly_prices }) }} />}
 
       {form && (
         <Drawer title={form.farmer_id ? 'Edit farmer' : 'Register a farmer'} subtitle="Farmers receive alerts by SMS and never sign in." onClose={() => setForm(null)}>
@@ -110,6 +110,13 @@ export default function Farmers() {
           <Field label="Message language" error={errors.preferred_language}>
             {(p) => <select {...p} value={form.preferred_language} onChange={set('preferred_language')}>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
           </Field>
+          <Field label="How should alerts reach this farmer?" error={errors.contact_channel} hint="Choose Phone call for a farmer who cannot read text messages. Alerts then appear on the call list.">
+            {(p) => <select {...p} value={form.contact_channel} onChange={set('contact_channel')}><option value="SMS">Text message</option><option value="CALL">Phone call</option></select>}
+          </Field>
+          <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1" checked={form.weekly_prices} onChange={(e) => setForm({ ...form, weekly_prices: e.target.checked })} /><span><span className="font-semibold">Send a weekly price text</span><br /><span className="text-muted">One short text a week with the latest local prices.</span></span></label>
+          {form.consent_at ? <p className="rounded-lg bg-ground px-3 py-2 text-sm text-muted">Consent to receive messages is on record.</p> : (
+            <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} /><span><span className="font-semibold">This farmer agreed to receive messages</span><br /><span className="text-muted">Tick this only if the farmer told you so. It is recorded with today’s date.</span></span></label>
+          )}
           {admin && !form.farmer_id && (
             <Field label="Cooperative" error={errors.cooperative_id}>
               {(p) => <select {...p} value={form.cooperative_id} onChange={set('cooperative_id')}><option value="">Choose…</option>{(coops || []).map((c) => <option key={c.cooperative_id} value={c.cooperative_id}>{c.name}</option>)}</select>}

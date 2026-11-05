@@ -71,6 +71,10 @@ class RuleOut(BaseModel):
     template_key: str
     template_body: str
     is_active: bool
+    source_note: str = ""
+    reviewed_by: str = ""
+    reviewed_at: str | None = None
+    template_review_status: str = "NEEDS_REVIEW"
 
 
 class TemplateOut(BaseModel):
@@ -78,3 +82,29 @@ class TemplateOut(BaseModel):
     template_key: str
     locale: str
     body: str
+    review_status: str = "NEEDS_REVIEW"
+    reviewed_by: str = ""
+    reviewed_at: str | None = None
+
+
+class ReviewIn(BaseModel):
+    """A person records that they checked a rule's threshold, and where it comes from."""
+    model_config = ConfigDict(extra="forbid")
+    reviewed_by: str = Field(..., min_length=2, max_length=100)
+    source_note: str = Field("", max_length=300)
+
+    @field_validator("reviewed_by", "source_note")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        return v.strip()
+
+
+class TemplateReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    approved: bool
+    reviewed_by: str = Field(..., min_length=2, max_length=100)
+
+    @field_validator("reviewed_by")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        return v.strip()

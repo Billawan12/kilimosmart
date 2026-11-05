@@ -1,7 +1,7 @@
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 DEVICE_UID = re.compile(r"^[A-Z0-9][A-Z0-9-]{2,49}$")
 CROP_CODE = re.compile(r"^[A-Z_]{3,30}$")
@@ -12,6 +12,7 @@ class NodeIn(BaseModel):
     device_uid: str
     farmer_id: int = Field(..., gt=0)
     crop_code: str
+    site_name: str = Field("", max_length=80)
 
     @field_validator("device_uid")
     @classmethod
@@ -31,7 +32,14 @@ class NodeIn(BaseModel):
 
 class NodePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    status: Literal["ACTIVE", "INACTIVE"]
+    status: Literal["ACTIVE", "INACTIVE"] | None = None
+    site_name: str | None = Field(None, max_length=80)
+
+    @model_validator(mode="after")
+    def _something_to_change(self):
+        if not self.model_fields_set:
+            raise ValueError("Send at least one field to change.")
+        return self
 
 
 class NodeOut(BaseModel):
@@ -44,6 +52,8 @@ class NodeOut(BaseModel):
     crop_code: str
     crop_name: str
     status: str
+    site_name: str = ""
+    covered_farmers: int = 0
     last_reading_at: str | None = None
     last_soil_moisture_percentage: float | None = None
     last_ambient_temperature_c: float | None = None

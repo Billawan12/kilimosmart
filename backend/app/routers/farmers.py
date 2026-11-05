@@ -19,13 +19,15 @@ _SELECT = """
 SELECT f.farmer_id, f.full_name, f.phone_number, f.preferred_language, f.cooperative_id,
        c.name AS cooperative_name, g.county_name,
        (SELECT COUNT(*) FROM sensor_nodes n WHERE n.farmer_id = f.farmer_id) AS node_count,
-       EXISTS (SELECT 1 FROM sms_optouts o WHERE o.farmer_id = f.farmer_id) AS sms_opted_out
+       EXISTS (SELECT 1 FROM sms_optouts o WHERE o.farmer_id = f.farmer_id) AS sms_opted_out,
+       f.contact_channel, f.consent_at, f.consent_source, f.weekly_prices
 FROM farmers f
 JOIN cooperatives c ON c.cooperative_id = f.cooperative_id
 JOIN geographic_regions g ON g.region_id = c.region_id
 """
 # columns a PATCH may change: a fixed whitelist, never names taken from the request
-_COLUMNS = {"full_name": "full_name", "phone_number": "phone_number", "preferred_language": "preferred_language"}
+_COLUMNS = {"full_name": "full_name", "phone_number": "phone_number", "preferred_language": "preferred_language",
+            "contact_channel": "contact_channel", "weekly_prices": "weekly_prices"}
 
 
 def _in_scope(conn: sqlite3.Connection, user: UserOut, farmer_id: int) -> sqlite3.Row:
@@ -43,6 +45,7 @@ class ImportIn(BaseModel):
     csv_text: str = Field(..., min_length=1, max_length=60_000)
     cooperative_id: int | None = None
     dry_run: bool = False
+    consent_confirmed: bool = False   # the cooperative confirms every farmer in the file agreed to receive messages
 
 
 @router.post("/import")
@@ -79,7 +82,8 @@ def import_farmers(body: ImportIn, conn: sqlite3.Connection = Depends(get_db), u
             errors.append({"line": n, "message": "A farmer with this phone number is already registered."})
             continue
         if not body.dry_run:
-            conn.execute("INSERT INTO farmers(cooperative_id, full_name, phone_number, preferred_language, created_by_user_id) VALUES (?, ?, ?, ?, ?)",
+            conn.execute("INSERT INTO farmers(cooperative_id, full_name, phone_number, preferred_language, created_by_user_id, consent_at, consent_source) "
+                         "VALUES (?, ?, ?, ?, ?, " + ("datetime('now'), 'IMPORT'" if body.consent_confirmed else "NULL, 'UNRECORDED'") + ")",
                          (coop, item.full_name, item.phone_number, item.preferred_language, user.user_id))
         added += 1
     conn.commit()
@@ -112,8 +116,9 @@ def create_farmer(body: FarmerIn, conn: sqlite3.Connection = Depends(get_db), us
     coop = create_scope(conn, user, body.cooperative_id)
     try:
         cur = conn.execute(
-            "INSERT INTO farmers(cooperative_id, full_name, phone_number, preferred_language, created_by_user_id) VALUES (?, ?, ?, ?, ?)",
-            (coop, body.full_name, body.phone_number, body.preferred_language, user.user_id),
+            "INSERT INTO farmers(cooperative_id, full_name, phone_number, preferred_language, created_by_user_id, contact_channel, weekly_prices, "
+            "consent_at, consent_source) VALUES (?, ?, ?, ?, ?, ?, ?, " + ("datetime('now'), 'OPERATOR'" if body.consent else "NULL, 'UNRECORDED'") + ")",
+            (coop, body.full_name, body.phone_number, body.preferred_language, user.user_id, body.contact_channel, int(body.weekly_prices)),
         )
     except sqlite3.IntegrityError:
         raise HTTPException(status.HTTP_409_CONFLICT, "A farmer with this phone number is already registered.")
@@ -125,11 +130,18 @@ def create_farmer(body: FarmerIn, conn: sqlite3.Connection = Depends(get_db), us
 def update_farmer(farmer_id: int, body: FarmerPatch, conn: sqlite3.Connection = Depends(get_db), user: UserOut = Depends(STAFF)):
     _in_scope(conn, user, farmer_id)
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    if not changes:
+    consent = changes.pop("consent", None)
+    if "weekly_prices" in changes:
+        changes["weekly_prices"] = int(changes["weekly_prices"])
+    if not changes and consent is None:
         raise FieldError("full_name", "Send at least one field to change.")
-    sets = ", ".join(f"{_COLUMNS[k]} = ?" for k in changes)
+    sets = [f"{_COLUMNS[k]} = ?" for k in changes]
+    if consent is True:
+        sets.append("consent_at = datetime('now'), consent_source = 'OPERATOR'")
+    elif consent is False:
+        sets.append("consent_at = NULL, consent_source = 'UNRECORDED'")
     try:
-        conn.execute(f"UPDATE farmers SET {sets} WHERE farmer_id = ?", (*changes.values(), farmer_id))
+        conn.execute(f"UPDATE farmers SET {', '.join(sets)} WHERE farmer_id = ?", (*changes.values(), farmer_id))
     except sqlite3.IntegrityError:
         raise HTTPException(status.HTTP_409_CONFLICT, "A farmer with this phone number is already registered.")
     conn.commit()

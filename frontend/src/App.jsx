@@ -10,6 +10,10 @@ import Wanted from './pages/Wanted'
 import VerifyEmail from './pages/VerifyEmail'
 import Inventory from './pages/Inventory'
 import Listings from './pages/Listings'
+import Lots from './pages/Lots'
+import FieldReports from './pages/FieldReports'
+import CallList from './pages/CallList'
+import Reviews from './pages/Reviews'
 import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Nodes from './pages/Nodes'
@@ -37,6 +41,7 @@ export default function App() {
         <Route path="/app" element={<Layout />}>
           <Route path="inquiries" element={<Inquiries />} />
           <Route path="wanted" element={<Wanted />} />
+          <Route path="lots" element={<Lots />} />
           <Route element={<ProtectedRoute roles={STAFF} />}>
             <Route index element={<Dashboard />} />
             <Route path="pulse" element={<Pulse />} />
@@ -44,6 +49,9 @@ export default function App() {
             <Route path="questions" element={<Questions />} />
             <Route path="farmers" element={<Farmers />} />
             <Route path="nodes" element={<Nodes />} />
+            <Route path="field" element={<FieldReports />} />
+            <Route path="calls" element={<CallList />} />
+            <Route path="reviews" element={<Reviews />} />
             <Route path="rules" element={<Rules />} />
             <Route path="listings" element={<Listings />} />
             <Route path="sms" element={<SmsLog />} />

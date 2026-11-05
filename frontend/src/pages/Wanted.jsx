@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api/client'
+import BroadcastDrawer from '../components/BroadcastDrawer'
 import Drawer from '../components/Drawer'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
@@ -44,6 +45,7 @@ export default function Wanted() {
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
   const [onlyMine, setOnlyMine] = useState(false)
+  const [telling, setTelling] = useState(null)
   const all = rows || []
   const open = all.filter((r) => r.status === 'OPEN')
   const shown = operator && onlyMine ? all.filter((r) => r.my_matching_volume_kg > 0) : all
@@ -132,6 +134,7 @@ export default function Wanted() {
                 ) : (
                   <>
                     <a className="btn-primary px-3 py-1.5" href={mailto(r)}>Reply by email<span className="sr-only"> to {r.buyer_name}</span></a>
+                    {r.status === 'OPEN' && <button type="button" className="btn-quiet px-3 py-1.5" onClick={() => setTelling(r)}>Tell farmers<span className="sr-only">{` about the ${r.crop_name} request`}</span></button>}
                     <span className="text-sm text-muted">{r.buyer_name} · {r.buyer_email}</span>
                   </>
                 )}
@@ -141,6 +144,8 @@ export default function Wanted() {
         </ul>
       )}
       {buyer && rows && <p className="mt-4 text-sm text-muted">{`${plural(open.length, 'open request', 'open requests')} of 5 allowed.`}</p>}
+
+      {telling && <BroadcastDrawer kind="demand" request={telling} admin={user.role === 'ADMIN'} onClose={() => setTelling(null)} />}
 
       {form && (
         <Drawer title="Post a request" subtitle="Cooperatives see the crop, amount, county and your name and email. They reply by email." onClose={() => setForm(null)}>

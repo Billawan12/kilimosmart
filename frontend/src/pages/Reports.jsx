@@ -31,6 +31,9 @@ export default function Reports() {
   const [exportError, setExportError] = useState('')
   const [exporting, setExporting] = useState(false)
   const { data, error, loading } = useLoad(() => api.reportSummary({ days }), [days])
+  const { data: resp } = useLoad(() => api.responseStats({ days }), [days])
+  const { data: msgs } = useLoad(() => api.messageStats({ days }), [days])
+  const pct = (x) => (x === null || x === undefined ? '–' : `${Math.round(x * 100)}%`)
 
   async function exportCsv() {
     setExportError('')
@@ -90,6 +93,31 @@ export default function Reports() {
               { label: 'Harvest listed', value: kg(harvestTotal), note: 'Withdrawn listings left out' },
             ]}
           />
+
+          {resp && (
+            <Section id="response" title="Did the alerts help?" intro="Farmers can answer an alert with 1 or OK if they acted on it, or 2 if they could not. This is what they told us, not a measurement of the field.">
+              {resp.alerts_sent === 0 ? <p className="panel px-5 py-4 text-sm">No alert texts were sent in this period, so there is nothing to measure yet.</p> : (
+                <StatStrip items={[
+                  { label: 'Alerts texted', value: resp.alerts_sent },
+                  { label: 'Farmers replied', value: pct(resp.reply_rate), note: `${resp.replies} of ${resp.alerts_sent}` },
+                  { label: 'Acted on it', value: pct(resp.acted_rate), note: `${resp.acted} ${resp.acted === 1 ? 'farmer' : 'farmers'}; ${resp.could_not_act} could not` },
+                  { label: 'Typical time to reply', value: resp.median_minutes_to_reply === null ? '–' : `${resp.median_minutes_to_reply} min`, note: resp.calls_waiting ? (resp.calls_waiting === 1 ? '1 call still waiting' : `${resp.calls_waiting} calls still waiting`) : 'No calls waiting' },
+                ]} />
+              )}
+            </Section>
+          )}
+
+          {msgs && (
+            <Section id="delivery" title="Delivery and cost" intro="What the phone network reported after each text was handed over. Cost appears only where the gateway reported a price.">
+              {msgs.texts === 0 ? <p className="panel px-5 py-4 text-sm">No texts in this period.</p> : (
+                <StatStrip items={[
+                  { label: 'Texts', value: msgs.texts, note: `${msgs.accepted_by_gateway} accepted, ${msgs.failed} failed` },
+                  { label: 'Delivery reported', value: msgs.delivery_reported === 0 ? 'None yet' : `${msgs.delivered} of ${msgs.delivery_reported}`, note: msgs.delivery_reported === 0 ? 'Needs delivery reports from the gateway' : `${msgs.delivery_failed} did not arrive` },
+                  { label: 'Cost', value: msgs.costs.length === 0 ? 'Not reported' : msgs.costs.map((c) => `${c.currency} ${c.amount}`).join(' + '), note: `${msgs.texts_with_price} of ${msgs.texts} texts had a price` },
+                ]} />
+              )}
+            </Section>
+          )}
 
           <Section id="attention" title="Needs attention">
             {data.attention.length === 0 ? (

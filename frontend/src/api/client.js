@@ -125,6 +125,50 @@ export const api = {
   assistant: (message) => request('/api/v1/assistant', j('POST', { message })),
 
   reportSummary: (p) => request(`/api/v1/reports/summary${qs(p)}`),
+
+  // field work
+  fieldReports: (p) => request(`/api/v1/field-reports${qs(p)}`),
+  createFieldReport: (b) => request('/api/v1/field-reports', j('POST', b)),
+  calls: (status) => request(`/api/v1/calls${qs({ status })}`),
+  markCalled: (id) => request(`/api/v1/calls/${id}/done`, j('POST')),
+  responseStats: (p) => request(`/api/v1/insights/response${qs(p)}`),
+  messageStats: (p) => request(`/api/v1/insights/messages${qs(p)}`),
+
+  // stations, stages, plantings
+  coverage: (unit_cost) => request(`/api/v1/nodes/coverage${qs({ unit_cost })}`),
+  nodeFarmers: (id) => request(`/api/v1/nodes/${id}/farmers`),
+  setNodeFarmers: (id, farmer_ids) => request(`/api/v1/nodes/${id}/farmers`, j('PUT', { farmer_ids })),
+  stages: () => request('/api/v1/stages'),
+  createStage: (b) => request('/api/v1/stages', j('POST', b)),
+  deleteStage: (id) => request(`/api/v1/stages/${id}`, j('DELETE')),
+  setOverride: (b) => request('/api/v1/stages/overrides', j('PUT', b)),
+  clearOverride: (rule, stage) => request(`/api/v1/stages/overrides/${rule}/${stage}`, j('DELETE')),
+  plantings: (farmer_id) => request(`/api/v1/plantings${qs({ farmer_id })}`),
+  setPlanting: (b) => request('/api/v1/plantings', j('PUT', b)),
+  deletePlanting: (id) => request(`/api/v1/plantings/${id}`, j('DELETE')),
+
+  // review of rules and messages
+  reviewRule: (id, b) => request(`/api/v1/rules/${id}/review`, j('POST', b)),
+  reviewTemplate: (key, b) => request(`/api/v1/rules/templates/${key}/review`, j('POST', b)),
+
+  // lots and reservations
+  lots: () => request('/api/v1/lots'),
+  createLot: (b) => request('/api/v1/lots', j('POST', b)),
+  deleteLot: (id) => request(`/api/v1/lots/${id}`, j('DELETE')),
+  reserve: (lotId, volume_kg) => request(`/api/v1/lots/${lotId}/reservations`, j('POST', { volume_kg })),
+  reservations: () => request('/api/v1/reservations'),
+  decideReservation: (id, decision) => request(`/api/v1/reservations/${id}/decision`, j('POST', { decision })),
+  cancelReservation: (id) => request(`/api/v1/reservations/${id}/cancel`, j('POST')),
+
+  // bulk texts
+  demandText: (b) => request('/api/v1/broadcasts/demand', j('POST', b)),
+  priceText: (b) => request('/api/v1/broadcasts/prices', j('POST', b)),
+  broadcastHistory: () => request('/api/v1/broadcasts/history'),
+
+  // reviewer pack
+  reviewForm: () => request('/api/v1/reviews/form'),
+  submitReview: (b) => request('/api/v1/reviews', j('POST', b)),
+  reviews: () => request('/api/v1/reviews'),
 }
 
 /** The alert log as a CSV file. It needs the Bearer token, so a plain link would not work. */

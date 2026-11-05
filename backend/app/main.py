@@ -13,7 +13,7 @@ from app.security.headers import SecurityHeadersMiddleware
 from app.security.rate_limit import SlidingWindowLimiter
 from app.errors import FieldError, ValidationFailed, friendly
 from app.database import connect, init_schema
-from app.routers import admin, advisory, assistant, auth, buyer_requests, buyer_watches, farmers, inquiries, sms_inbound, listings, monitoring, nodes, reference, reports, rules, telemetry
+from app.routers import admin, advisory, assistant, auth, buyer_requests, broadcasts, buyer_watches, farmers, fieldwork, inquiries, insights, lots, reviews, sms_inbound, listings, monitoring, nodes, reference, reports, rules, stages, telemetry
 from app.services import audit_db
 
 
@@ -48,7 +48,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(get_settings().cors_origins),
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -73,7 +73,8 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": "Check the details you entered.", "fields": exc.fields})
 
     for r in (telemetry.router, auth.router, admin.router, farmers.router, nodes.router, listings.router, rules.router,
-              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router, reports.router, inquiries.router, advisory.router, assistant.router, buyer_requests.router, buyer_watches.router, sms_inbound.router):
+              monitoring.sms_router, monitoring.rejections_router, monitoring.overview_router, reference.router, reports.router, inquiries.router, advisory.router, assistant.router, buyer_requests.router, buyer_watches.router, sms_inbound.router,
+              stages.router, fieldwork.router, insights.router, reviews.router, lots.router, broadcasts.router):
         app.include_router(r)
     return app
 

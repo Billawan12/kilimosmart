@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.database import get_db
 from app.errors import FieldError
-from app.schemas.rule import RuleIn, RuleOut, RulePatch, TemplateOut, threshold_problem
+from app.schemas.rule import ReviewIn, RuleIn, RuleOut, RulePatch, TemplateOut, TemplateReviewIn, threshold_problem
 from app.schemas.user import UserOut
 from app.services.auth_service import require_role
 from app.services.scope import crop_id_for
@@ -17,7 +17,8 @@ audit = logging.getLogger("kilimosmart.security")
 
 _SELECT = """
 SELECT r.rule_id, cr.crop_code, cr.crop_name, r.metric, r.operator, r.threshold, r.severity,
-       t.template_key, t.body AS template_body, r.is_active
+       t.template_key, t.body AS template_body, r.is_active,
+       r.source_note, r.reviewed_by, r.reviewed_at, t.review_status AS template_review_status
 FROM alert_rules r
 JOIN crops cr ON cr.crop_id = r.crop_id
 JOIN alert_templates t ON t.template_id = r.template_id
@@ -51,7 +52,7 @@ def list_rules(conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(
 
 @router.get("/templates", response_model=list[TemplateOut])
 def list_templates(conn: sqlite3.Connection = Depends(get_db), _: UserOut = Depends(STAFF)):
-    return [dict(r) for r in conn.execute("SELECT template_id, template_key, locale, body FROM alert_templates ORDER BY template_key").fetchall()]
+    return [dict(r) for r in conn.execute("SELECT template_id, template_key, locale, body, review_status, reviewed_by, reviewed_at FROM alert_templates ORDER BY template_key").fetchall()]
 
 
 @router.post("", response_model=RuleOut, status_code=status.HTTP_201_CREATED)
@@ -88,3 +89,29 @@ def update_rule(rule_id: int, body: RulePatch, conn: sqlite3.Connection = Depend
     conn.commit()
     audit.info("rule_updated rule=%s changes=%s by_admin=%s", rule_id, ",".join(sorted(k for k in body.model_dump(exclude_unset=True))), admin.user_id)
     return _out(_rule(conn, rule_id))
+
+
+@router.post("/{rule_id}/review", response_model=RuleOut)
+def review_rule(rule_id: int, body: ReviewIn, conn: sqlite3.Connection = Depends(get_db), admin: UserOut = Depends(ADMIN)):
+    """Record who checked this threshold and where it comes from. The system never fills this in itself."""
+    _rule(conn, rule_id)
+    conn.execute("UPDATE alert_rules SET reviewed_by = ?, source_note = ?, reviewed_at = datetime('now') WHERE rule_id = ?",
+                 (body.reviewed_by, body.source_note, rule_id))
+    conn.commit()
+    audit.info("rule_reviewed rule=%s by_admin=%s", rule_id, admin.user_id)
+    return _out(_rule(conn, rule_id))
+
+
+@router.post("/templates/{template_key}/review", response_model=TemplateOut)
+def review_template(template_key: str, body: TemplateReviewIn, conn: sqlite3.Connection = Depends(get_db), admin: UserOut = Depends(ADMIN)):
+    """Mark a message as read and approved by a person (for Arabic, ideally a native speaker), or send it back for review."""
+    if conn.execute("SELECT 1 FROM alert_templates WHERE template_key = ?", (template_key,)).fetchone() is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found.")
+    if body.approved:
+        conn.execute("UPDATE alert_templates SET review_status = 'APPROVED', reviewed_by = ?, reviewed_at = datetime('now') WHERE template_key = ?",
+                     (body.reviewed_by, template_key))
+    else:
+        conn.execute("UPDATE alert_templates SET review_status = 'NEEDS_REVIEW', reviewed_by = '', reviewed_at = NULL WHERE template_key = ?", (template_key,))
+    conn.commit()
+    audit.info("template_reviewed key=%s approved=%s by_admin=%s", template_key, body.approved, admin.user_id)
+    return dict(conn.execute("SELECT template_id, template_key, locale, body, review_status, reviewed_by, reviewed_at FROM alert_templates WHERE template_key = ?", (template_key,)).fetchone())

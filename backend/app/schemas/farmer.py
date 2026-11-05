@@ -21,6 +21,9 @@ class FarmerIn(BaseModel):
     phone_number: str
     preferred_language: Literal["en", "ar"] = "en"
     cooperative_id: int | None = None
+    contact_channel: Literal["SMS", "CALL"] = "SMS"
+    consent: bool = False          # the operator confirms the farmer agreed to receive messages
+    weekly_prices: bool = False
 
     _phone = field_validator("phone_number")(_check_phone)
 
@@ -30,6 +33,9 @@ class FarmerPatch(BaseModel):
     full_name: Name | None = None
     phone_number: str | None = None
     preferred_language: Literal["en", "ar"] | None = None
+    contact_channel: Literal["SMS", "CALL"] | None = None
+    consent: bool | None = None
+    weekly_prices: bool | None = None
 
     @field_validator("phone_number")
     @classmethod
@@ -53,3 +59,7 @@ class FarmerOut(BaseModel):
     county_name: str
     node_count: int
     sms_opted_out: bool = False
+    contact_channel: str = "SMS"
+    consent_at: str | None = None
+    consent_source: str = "UNRECORDED"
+    weekly_prices: bool = False
