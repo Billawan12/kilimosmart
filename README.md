@@ -15,13 +15,13 @@ A Python simulator posts soil moisture, temperature and an agronomic index to a 
 
 | Folder | Contents |
 |---|---|
-| `backend/` | FastAPI app, `schema.sql` (36 tables, 3NF), seed and init scripts, pytest tests |
-| `frontend/` | React, Vite and Tailwind: public landing page, sign-in, operator and buyer dashboards |
+| `backend/` | FastAPI app, `schema.sql` (36 tables, 3NF), seed and init scripts, 542 pytest tests, and `docs/` (feature map, five-minute demo script, scenario results) |
+| `frontend/` | React, Vite and Tailwind: landing page, sign-in, operator, buyer and administrator screens, in English and Arabic (right to left) |
 | `docs/` | Wireframes, design tokens, Git workflow |
 
 ## Run it locally
 
-You need Python 3.12, Node.js 20 or newer, and Git.
+You need Python 3.12 or newer, Node.js 20 or newer, and Git.
 
 **Back end** (from the `backend` folder):
 
@@ -52,10 +52,22 @@ Open http://localhost:5173. Demo accounts are listed on the sign-in page in deve
 | Weeks | Focus | State |
 |---|---|---|
 | 1-2 | Chapter 1, schema, repo, interface shell, landing page, sign-in, buyer registration | Done |
-| 3-4 | Validation, farmer, node, listing and rule management, live pages, per-cooperative access | Done |
-| 5-6 | Vertical slice: simulator, telemetry ingest, rule engine, SMS | Done (sandbox gateway not yet tried live) |
+| 3-4 | Validation, farmer, node, listing and rule management, per-cooperative access | Done |
+| 5-6 | Simulator, telemetry ingest, rule engine, SMS | Done |
+| 7-11 | Reports, buyer requests, inquiries, season calendar, farmer questions, audit trail, Arabic | Done |
+| 12+ | Field reports, outcome tracking, call list, shared stations, growth stages, lots, reviewer pack | Done; see `backend/docs/FEATURE-MAP.md` |
 
 Every page reads and writes real records through the API, and the alert path works from end to end.
+
+## Check that it works
+
+```bash
+cd backend && source .venv/bin/activate
+pytest                              # 542 tests
+python -m scripts.run_scenarios     # 19 checks, writes docs/scenario-results.md
+```
+
+The five-minute demonstration is in `backend/docs/DEMO-SCRIPT.md`.
 
 ## See the alert path work (three terminals)
 
@@ -74,8 +86,8 @@ Then sign in as `operator.juba@kilimosmart.example` and open **SMS log**, **Fiel
 
 A second run of the same scenario shows no new alert, because the same rule does not text the same node again for 24 hours. To repeat the demo, delete `backend/kilimosmart.db` and run the seed again, or set `ALERT_COOLDOWN_HOURS=0` in `.env` for demonstrations only.
 
-The four demo nodes use **development-only keys** that are written in the seed script. Never use them anywhere shared: give real nodes keys from the Field nodes page, which shows each key once.
+The demo nodes use **development-only keys** that are written in the seed script. Never use them anywhere shared: give real nodes keys from the Field nodes page, which shows each key once.
 
 ## Honest limits
 
-Simulated telemetry cannot prove field reliability. Sandbox SMS does not prove carrier delivery. Alert thresholds are starting values from extension guidance and are not certified. Results are software verification, not a field trial.
+Simulated telemetry cannot prove field reliability. Sandbox SMS does not prove carrier delivery, and the Africa's Talking gateway has not been tested live. Alert thresholds are starting values from extension guidance and are not certified. The Arabic text has not been reviewed by a native speaker. No real user has reviewed the system yet. Results are software verification, not a field trial.
