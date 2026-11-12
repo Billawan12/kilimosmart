@@ -16,7 +16,8 @@ overview_router = APIRouter(prefix="/api/v1/overview", tags=["overview"])
 
 _SMS = """
 SELECT s.sms_id, s.created_at, f.full_name AS farmer_name, s.phone_number, s.body, s.provider, s.status,
-       (SELECT a.acknowledged_at FROM alert_acknowledgements a WHERE a.event_id = s.event_id) AS acknowledged_at
+       (SELECT a.acknowledged_at FROM alert_acknowledgements a WHERE a.event_id = s.event_id) AS acknowledged_at,
+       (SELECT a.outcome FROM alert_acknowledgements a WHERE a.event_id = s.event_id) AS reply_outcome
 FROM sms_messages s
 JOIN alert_events e ON e.event_id = s.event_id
 JOIN farmers f ON f.farmer_id = e.farmer_id

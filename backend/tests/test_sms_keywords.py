@@ -30,6 +30,7 @@ def test_ok_confirms_the_latest_alert_once(client, conn, sms):
     assert conn.execute("SELECT COUNT(*) FROM farmer_questions").fetchone()[0] == 0  # keywords are not questions
     log = client.get("/api/v1/sms", headers=auth(client, ADMIN)).json()
     assert any(row["acknowledged_at"] for row in log)
+    assert [row["reply_outcome"] for row in log if row["acknowledged_at"]] == ["ACTED"]
 
 
 def test_ok_with_no_alert_gets_a_polite_reply(client, conn, sms):
@@ -156,4 +157,5 @@ def test_the_arabic_replies_each_fit_two_text_parts():
     for key, text in MSG["ar"].items():
         if key not in ("prices", "price_part"):
             assert len(text) <= 134, key
+
 

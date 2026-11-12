@@ -815,6 +815,7 @@
  "No messages match. Clear the search or choose All.": "لا رسائل مطابقة. امسح البحث أو اختر «الكل».",
  "No messages have been sent yet. They appear here as soon as an alert fires.": "لم تُرسل رسائل بعد. تظهر هنا فور إطلاق أول تنبيه.",
  "Farmer replied OK": "ردّ المزارع بـ «نعم»",
+ "Farmer could not act": "ذكر المزارع أنه تعذّر عليه التنفيذ",
  "Selected message": "الرسالة المحددة",
  "characters · sent through": "حرفًا · أُرسلت عبر",
  "This link is missing its code. Open the link from your email again.": "هذا الرابط ينقصه الرمز. افتح الرابط من بريدك الإلكتروني مرة أخرى.",

@@ -87,7 +87,9 @@ export default function SmsLog() {
                         <span className="w-12 shrink-0 text-sm tabular-nums text-muted">{clock(m.created_at)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold">{title(m.body)}</span>
-                          <span className="block truncate text-sm text-muted">{m.farmer_name} · {m.phone_number}{m.acknowledged_at && <span className="ml-2 font-semibold text-ok">Farmer replied OK</span>}</span>
+                          <span className="block truncate text-sm text-muted">{m.farmer_name} · {m.phone_number}{m.acknowledged_at && (m.reply_outcome === 'COULD_NOT'
+                            ? <span className="ml-2 font-semibold text-warn">Farmer could not act</span>
+                            : <span className="ml-2 font-semibold text-ok">Farmer replied OK</span>)}</span>
                         </span>
                         <StatusBadge value={m.status} />
                       </button>
