@@ -1,6 +1,6 @@
 # Five-minute demonstration
 
-Reset first: `python -m scripts.seed_data` on a fresh database (this also sets up a shared station, a farmer who gets calls, and farmers on the weekly price text). Run the API and the front end. Every demo account uses the password in `SEED_PASSWORD`. Use the log SMS provider so no real text is sent.
+Reset first: `python -m scripts.seed_data` on a fresh database (this also sets up a shared station, a farmer who gets calls, and farmers on the weekly price text), then `python -m scripts.demo_fill` to add the synthetic demonstration records. Do not reseed a database that already holds the demo records. For repeated drills on the same node set `ALERT_COOLDOWN_HOURS=0` in `.env`. Run the API and the front end. Every demo account uses the password in `SEED_PASSWORD`. Use the log SMS provider so no real text is sent.
 
 Accounts: `operator.juba@kilimosmart.example` (operator), `buyer1@kilimosmart.example` (buyer), `admin@kilimosmart.example` (administrator).
 

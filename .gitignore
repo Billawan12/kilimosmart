@@ -19,3 +19,8 @@ sms_outbox.log
 email_outbox.log
 .DS_Store
 *.log
+
+# Backups, editor temp files and caches
+*.db.bak*
+.fuse_hidden*
+.pytest_cache/

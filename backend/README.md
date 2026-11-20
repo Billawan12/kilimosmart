@@ -12,6 +12,7 @@ pip install -r requirements.txt
 cp .env.example .env     # then set JWT_SECRET
 python -m scripts.init_db
 python -m scripts.seed_data    # safe to run again
+python -m scripts.demo_fill    # optional: synthetic demonstration records
 uvicorn app.main:app --reload --port 8000
 pytest
 ```
@@ -24,7 +25,7 @@ pytest
 - Every login failure returns the same message, and unknown emails cost the same time as wrong passwords.
 - `app/security/passwords.py` and `tokens.py` are named to avoid shadowing the `bcrypt` and `jwt` packages.
 
-## Endpoints so far
+## Main endpoints (full list at `/docs` when the server runs)
 
 Operators only ever see their own cooperative's records. Administrators see everything. Buyers see only the listings endpoints, in a smaller shape with no farmer data.
 
